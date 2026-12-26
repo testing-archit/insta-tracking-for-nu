@@ -50,6 +50,8 @@ Put your words in `letter.txt` in the data folder. An envelope appears on her fi
 
 Every push and pull request is tested by [.github/workflows/ci-cd.yml](.github/workflows/ci-cd.yml): types, server tests, browser tests, and a trial run of the image. A push to `main` that passes goes live by itself within a few minutes, and the last job fails if the live site isn't on that commit. If a test fails, nothing changes online.
 
+GitHub does all the testing and building, because the server is small. The server only downloads the finished image. Beside `compose.yml` it holds three private files that are in neither git nor the image: `.env`, `seed.json` and `seed.admins.json`.
+
 - **What is live:** `curl https://avni.architgupta.tech/api/health` shows the commit.
 - **Go back:** on the server, add `TAG=<full commit id>` to `/srv/avni/.env` and run `sudo docker compose up -d` there. Remove the line and run it again to follow `main`. The database isn't rolled back.
 - **Settings:** edit `/srv/avni/.env` on the server, then `sudo docker compose up -d`.
