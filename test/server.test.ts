@@ -131,7 +131,7 @@ test('a team member gets only what an admin switched on', async () => {
   // Nobody can lock the studio: not yourself, and not its owner.
   const me = (await call('GET', '/api/me')).json.me; assert.equal(me.owner, true);
   assert.equal((await call('DELETE', `/api/team/${me.id}`)).status, 403); assert.equal((await call('POST', `/api/team/${me.id}`, { role: 'member' })).status, 403);
-  (await import('../server/people.ts')).addFirstAdmins(); assert.equal((await call('GET', '/api/team')).json.people.length, 2, 'a restart adds nobody twice');
+  (await import('../server/people.ts')).addFirstAdmins(); assert.equal((await call('GET', '/api/team')).json.people.length, 2, 'a restart adds nobody twice'); assert.ok(fs.existsSync(path.join(dir, 'invite.txt')), 'an unused link survives a restart');
   for (const x of ['deal-x', 'idea-x', 'idea-ed', 'con-x']) await put({ id: x, kind: x.startsWith('deal') ? 'deal' : x.startsWith('con') ? 'contract' : 'idea', deleted: true });
   fs.rmSync(path.join(dir, 'letter.txt'));
 });

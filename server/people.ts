@@ -141,7 +141,7 @@ export function addFirstAdmins() {
     if (!pass) links.push(newLink(id, 30 * DAY));
     done.push(email); setSetting('first_admins', JSON.stringify(done));
   }
-  if (links.length) { fs.writeFileSync(LINKS, `${links.join('\n')}\n`, { mode: 0o600 }); console.log(`Sign-up links written to ${LINKS}`); } else fs.rmSync(LINKS, { force: true });
+  if (links.length) { fs.writeFileSync(LINKS, `${links.join('\n')}\n`, { mode: 0o600 }); console.log(`Sign-up links written to ${LINKS}`); } else if (!one("SELECT 1 FROM users WHERE role = 'admin' AND pass IS NULL")) fs.rmSync(LINKS, { force: true }); // kept until every admin has joined
   if (!one('SELECT 1 FROM users')) console.log('Nobody can sign in yet. Set ADMIN_EMAILS or add seed.admins.json, then restart. See README.md.');
 }
 /** The way back in from the server itself, when no admin can sign in. */

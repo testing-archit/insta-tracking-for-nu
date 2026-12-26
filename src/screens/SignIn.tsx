@@ -28,11 +28,10 @@ export function SignIn({ onIn, photo }: { onIn: (me: Me) => void; photo: boolean
     <main className={photo ? 'signin has-face' : 'signin'}>
       {photo ? <img className="face" src="/api/photo" alt="Avni" /> : <div className="frames" aria-hidden="true">{Array.from({ length: 20 }, (_, i) => <i key={i}>{MARKS[i] && <Icon name={MARKS[i]} />}</i>)}</div>}
       <div className="signin-in">
-        <p className="brand"><img src="/icon-192.png" alt="" />Avni’s Studio</p>
         {code && !invite ? <p className="lead">Opening your link…</p> : <form onSubmit={submit}>
-          <h1>{!invite ? 'Sign in' : invite.back ? 'Choose a new password' : `Welcome, ${invite.name.split(' ')[0]}`}</h1>
+          <h1>{!invite ? 'Avni’s Studio' : invite.back ? 'Choose a new password' : `Welcome, ${invite.name.split(' ')[0]}`}</h1>
           {invite ? <>
-            <p className="lead">{invite.back ? 'Your old password stops working once you save this one.' : 'Choose a password to finish setting up your account.'}</p>
+            <p className="lead">{invite.back ? 'Your old password stops working once you save this one.' : 'Choose a password to finish setting up your account in Avni’s Studio.'}</p>
             <div className="field"><label htmlFor="email">Email</label><input id="email" type="email" autoComplete="username" value={invite.email} readOnly /></div>
             {!invite.back && <div className="field"><label htmlFor="name">Your name</label><input id="name" autoComplete="name" value={name} maxLength={80} onChange={(e) => setName(e.target.value)} required /></div>}
             <Password label="New password" fresh value={pass} onChange={setPass} hint="At least 8 characters" autoFocus />
