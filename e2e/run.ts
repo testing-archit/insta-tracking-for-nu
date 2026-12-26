@@ -1,0 +1,10 @@
+// Browser checks in real Chrome. Each part has its own server and data, and all parts run at once: npm run test:ui [part…]
+import { spawn } from 'node:child_process';
+import path from 'node:path';
+const parts = process.argv.slice(2).length ? process.argv.slice(2) : ['create', 'studio', 'plan', 'publish', 'instagram', 'inbox', 'making', 'takes', 'business', 'agents', 'tour-phone', 'tour-desktop'];
+const codes = await Promise.all(parts.map((p) => new Promise<number>((done) => {
+  const c = spawn(process.execPath, [path.join(import.meta.dirname, 'parts.ts'), p], { stdio: ['ignore', 'pipe', 'pipe'] });
+  let out = ''; c.stdout.on('data', (d) => { out += d; }); c.stderr.on('data', (d) => { out += d; });
+  c.on('close', (code) => { console.log(`\n${p}\n${out.trimEnd()}`); done(code ?? 1); });
+})));
+process.exit(codes.some(Boolean) ? 1 : 0);

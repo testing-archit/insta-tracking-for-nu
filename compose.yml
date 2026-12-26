@@ -1,0 +1,15 @@
+services:
+  avni:
+    build: .
+    image: avni-studio
+    init: true
+    restart: unless-stopped
+    mem_limit: 700m      # the app needs about 100 MB; the rest is for ffmpeg while it renders
+    cpus: 1.2            # leaves room for whatever else runs on the machine
+    stop_grace_period: 20s
+    ports: ["127.0.0.1:4170:4170"]
+    env_file: .env
+    environment: { DATA_DIR: /data, HOST: 0.0.0.0, PORT: "4170" }
+    volumes: ["avni-data:/data"]
+volumes:
+  avni-data:

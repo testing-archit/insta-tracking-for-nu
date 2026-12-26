@@ -1,0 +1,1 @@
+{"compilerOptions":{"target":"ES2023","module":"ESNext","moduleResolution":"bundler","jsx":"react-jsx","strict":true,"skipLibCheck":true,"lib":["ES2024","DOM","DOM.Iterable","DOM.AsyncIterable"],"types":["vite/client","node"],"noEmit":true,"allowImportingTsExtensions":true,"erasableSyntaxOnly":true,"verbatimModuleSyntax":true},"include":["src","server","shared","test","e2e"]}

@@ -1,0 +1,12 @@
+node_modules
+dist
+data
+.env
+.env.*
+!.env.example
+seed.json
+letter.txt
+*.db
+*.db-*
+*.log
+.DS_Store

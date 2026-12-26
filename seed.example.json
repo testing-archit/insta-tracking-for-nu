@@ -1,0 +1,27 @@
+{
+  "id": "kit",
+  "kind": "kit",
+  "updatedAt": 1,
+  "published": false,
+  "showRates": false,
+  "name": "",
+  "handle": "",
+  "city": "",
+  "bio": "",
+  "about": "",
+  "email": "",
+  "photo": "",
+  "stats": [],
+  "statsDate": "",
+  "work": [],
+  "rates": [
+    {
+      "what": "One Reel",
+      "price": ""
+    },
+    {
+      "what": "Reel and three Stories",
+      "price": ""
+    }
+  ]
+}
