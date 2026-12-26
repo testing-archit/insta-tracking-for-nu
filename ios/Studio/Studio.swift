@@ -5,28 +5,28 @@ import WebKit
 
 /// What the page says is on screen. Sent by bridge.js.
 struct Screen: Equatable {
-    var route = "", door = false, invited = false, app = false, modal = false, dark = false, playing = false, waiting = 0, ground = [237, 242, 242]
+    var route = "", door = false, invited = false, app = false, modal = false, dark = false, playing = false, waiting = 0, ground = [237, 242, 242], sections = Section.usual
     init() {}
     init(_ m: [String: Any]) {
         route = m["route"] as? String ?? ""; waiting = m["waiting"] as? Int ?? 0
+        if let list = m["sections"] as? [[String: String]], list.count > Section.inBar { sections = list.map { Section(id: $0["id"] ?? "", name: $0["name"] ?? "") } }
         if let g = m["ground"] as? [Int], g.count == 3 { ground = g }
         func on(_ k: String) -> Bool { m[k] as? Bool ?? false }
         door = on("door"); invited = on("invited"); app = on("app"); modal = on("modal"); dark = on("dark"); playing = on("playing")
     }
-    var section: String { let s = route.split(separator: "/").first.map(String.init) ?? "home"; return Section.all.contains { $0.id == s } ? s : "home" }
+    var section: String { let s = route.split(separator: "/").first.map(String.init) ?? "home"; return sections.contains { $0.id == s } ? s : "home" }
+    var more: [Section] { Array(sections.dropFirst(Section.inBar)) }
+    /// Her plans, and so the reminders, are for admins only, like on the site.
+    var admin: Bool { sections.contains { $0.id == "team" } }
 }
 
-struct Section: Identifiable {
-    let id: String, name: String, symbol: String
-    /// Same order as TABS in src/App.tsx. The first four are in the tab bar.
-    static let all = [
-        Section(id: "home", name: "Home", symbol: "house"), Section(id: "content", name: "Content", symbol: "rectangle.stack"),
-        Section(id: "calendar", name: "Calendar", symbol: "calendar"), Section(id: "music", name: "Music", symbol: "music.note"),
-        Section(id: "instagram", name: "Instagram", symbol: "camera"), Section(id: "agents", name: "Agents", symbol: "bubble.left.and.text.bubble.right"),
-        Section(id: "brands", name: "Brands", symbol: "briefcase"), Section(id: "insights", name: "Insights", symbol: "chart.bar"),
-        Section(id: "profile", name: "Profile", symbol: "person"),
-    ]
-    static let tabs = Array(all.prefix(4)), more = Array(all.dropFirst(4))
+struct Section: Identifiable, Equatable {
+    let id: String, name: String
+    var symbol: String { Self.symbols[id] ?? "square.grid.2x2" }
+    private static let symbols = ["home": "house", "content": "rectangle.stack", "calendar": "calendar", "music": "music.note", "instagram": "camera", "agents": "bubble.left.and.text.bubble.right", "brands": "briefcase", "insights": "chart.bar", "team": "person.2", "profile": "person"]
+    /// The first four are in the tab bar, as on the site. The rest come from the page, which knows what this person may open.
+    static let inBar = 4
+    static let usual = [Section(id: "home", name: "Home"), Section(id: "content", name: "Content"), Section(id: "calendar", name: "Calendar"), Section(id: "music", name: "Music")]
 }
 
 enum Trouble { case noInternet, noAnswer }
@@ -81,6 +81,12 @@ final class Studio: NSObject {
             Task { @MainActor in Studio.shared.online = up; if up { Studio.shared.retryIfNeeded() } }
         }
         network.start(queue: .main)
+        #if DEBUG
+        if UserDefaults.standard.bool(forKey: "fresh") { // launch argument for tests: -fresh YES
+            Task { await WKWebsiteDataStore.default().removeData(ofTypes: WKWebsiteDataStore.allWebsiteDataTypes(), modifiedSince: .distantPast); load() }
+            return
+        }
+        #endif
         load()
     }
 
@@ -125,6 +131,7 @@ final class Studio: NSObject {
         set(nil)
         UIApplication.shared.isIdleTimerDisabled = next.playing
         root?.update()
+        if next.door, !next.invited { Reminders.clear() } // signed out: nothing of hers stays on the phone
         if cameIn { if let r = waitingRoute { waitingRoute = nil; go(r) }; Reminders.refresh() }
     }
     private func set(_ t: Trouble?) {

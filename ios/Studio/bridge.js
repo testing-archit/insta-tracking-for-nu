@@ -5,18 +5,21 @@
   style.textContent = `
     :root { --bar: env(safe-area-inset-bottom) !important; }
     .tabbar { display: none !important; }
+    .signin-in { padding-bottom: 110px !important; } /* room for the invite button */
     button, nav a, .tabs { -webkit-user-select: none; user-select: none; -webkit-touch-callout: none; -webkit-tap-highlight-color: transparent; }`;
   document.documentElement.append(style);
 
   let last = '', timer;
   const look = () => {
     timer = undefined;
-    const open = [...document.querySelectorAll('dialog[open]')].pop(), door = !!document.querySelector('.door');
+    const open = [...document.querySelectorAll('dialog[open]')].pop(), door = !!document.querySelector('.signin, .door');
     // The colour behind the page, so the strip under the clock matches it.
-    const [r, g, b] = open?.classList.contains('prompter') ? [0, 0, 0] : (getComputedStyle(document.querySelector('.door') ?? document.body).backgroundColor.match(/[\d.]+/g) ?? [237, 242, 242]).map(Number);
+    const [r, g, b] = open?.classList.contains('prompter') ? [0, 0, 0] : document.querySelector('.signin') ? [11, 47, 54] : (getComputedStyle(document.querySelector('.door') ?? document.body).backgroundColor.match(/[\d.]+/g) ?? [237, 242, 242]).map(Number);
     const now = {
       route: location.hash.replace(/^#\/?/, ''), door, invited: door && /^#invite=/.test(location.hash), app: !!document.querySelector('.app'),
-      modal: !!open, ground: [r, g, b], dark: r * 0.3 + g * 0.6 + b * 0.1 < 128, playing: !!document.querySelector('.sidebar i'),
+      modal: !!open, ground: [r, g, b], dark: r * 0.3 + g * 0.6 + b * 0.1 < 128, playing: !!document.querySelector('.sidebar nav i'),
+      // Only the sections this person may open.
+      sections: [...document.querySelectorAll('.sidebar nav a')].map((a) => ({ id: a.hash.slice(2), name: a.querySelector('span')?.textContent ?? '' })),
       waiting: parseInt(document.querySelector('.sidebar .count')?.textContent ?? '0', 10) || 0,
     };
     if (!now.door && !now.app) return;

@@ -1,7 +1,7 @@
 <?xml version="1.0" encoding="UTF-8"?>
 <!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
 <plist version="1.0"><dict>
-	<key>CFBundleDisplayName</key><string>Studio</string>
+	<key>CFBundleDisplayName</key><string>Avni’s Studio</string>
 	<key>StudioURL</key><string>https://avni.architgupta.tech</string>
 	<!-- WebKit only runs the site's offline worker for addresses listed here. localhost is for the simulator. -->
 	<key>WKAppBoundDomains</key><array><string>architgupta.tech</string><string>localhost</string></array>

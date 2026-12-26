@@ -18,21 +18,21 @@ struct Phone: View {
                 SwiftUI.Section {
                     Toggle("Ask for Face ID", isOn: Binding(get: { lock }, set: { on in Task { if await Lock.check(on ? "Turn on the lock" : "Turn off the lock") { lock = on } } }))
                 } footer: { Text("When you open the app, or come back to it after a minute.") }
-                SwiftUI.Section {
+                if Studio.shared.screen.admin { SwiftUI.Section {
                     Toggle("Reminders", isOn: Binding(get: { reminders }, set: turn))
                     if reminders {
                         Picker("Each morning at", selection: $hour) { ForEach(6..<13) { Text($0 == 12 ? "12 noon" : "\($0) am").tag($0) } }.onChange(of: hour) { Reminders.refresh(now: true) }
                     }
                 } footer: {
                     Text(!reminders ? "What’s on today, and an hour before anything with a time." : planned.map { $0 == 0 ? "Nothing coming up in your calendar yet." : "\($0) coming up. The list is read from your calendar each time you open the app." } ?? "Reading your calendar.")
-                }
+                } }
             }
             .navigationTitle("This iPhone").navigationBarTitleDisplayMode(.inline)
             .toolbar { ToolbarItem(placement: .confirmationAction) { Button("Done") { dismiss() } } }
             .alert("Notifications are off", isPresented: $blocked) {
                 Button("Open Settings") { openURL(URL(string: UIApplication.openNotificationSettingsURLString)!) }
                 Button("Not now", role: .cancel) {}
-            } message: { Text("Allow them for Studio in Settings, then turn this on.") }
+            } message: { Text("Allow them for Avni’s Studio in Settings, then turn this on.") }
             .task { planned = await Reminders.count() }
             .onReceive(NotificationCenter.default.publisher(for: Reminders.changed)) { _ in Task { planned = await Reminders.count() } }
         }

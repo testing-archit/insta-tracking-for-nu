@@ -6,7 +6,7 @@ import WebKit
 final class Root: UIViewController, UITabBarDelegate, @MainActor QLPreviewControllerDataSource {
     private let studio = Studio.shared, page = UIViewController(), bar = UITabBar()
     private var cover: UIHostingController<Cover>!
-    private let invite = UIButton(configuration: .gray())
+    private let invite = UIButton(configuration: .glass())
     private var progress: UIHostingController<Busy>?
     private var preview: URL?
     private var started = false
@@ -17,7 +17,7 @@ final class Root: UIViewController, UITabBarDelegate, @MainActor QLPreviewContro
         let web = studio.web!
         page.view.addSubview(web)
         bar.delegate = self
-        bar.items = Section.tabs.enumerated().map { UITabBarItem(title: $1.name, image: UIImage(systemName: $1.symbol), tag: $0) } + [UITabBarItem(title: "More", image: UIImage(systemName: "ellipsis"), tag: Section.tabs.count)]
+        bar.items = Section.usual.enumerated().map { UITabBarItem(title: $1.name, image: UIImage(systemName: $1.symbol), tag: $0) } + [UITabBarItem(title: "More", image: UIImage(systemName: "ellipsis"), tag: Section.inBar)]
         bar.tintColor = UIColor(named: "AccentColor")
         bar.isHidden = true
         invite.configuration?.title = "I have an invite link"
@@ -34,7 +34,7 @@ final class Root: UIViewController, UITabBarDelegate, @MainActor QLPreviewContro
             web.topAnchor.constraint(equalTo: page.view.safeAreaLayoutGuide.topAnchor), web.bottomAnchor.constraint(equalTo: page.view.bottomAnchor),
             web.leadingAnchor.constraint(equalTo: page.view.leadingAnchor), web.trailingAnchor.constraint(equalTo: page.view.trailingAnchor),
             bar.leadingAnchor.constraint(equalTo: view.leadingAnchor), bar.trailingAnchor.constraint(equalTo: view.trailingAnchor), bar.bottomAnchor.constraint(equalTo: view.bottomAnchor),
-            invite.centerXAnchor.constraint(equalTo: view.centerXAnchor), invite.bottomAnchor.constraint(equalTo: view.keyboardLayoutGuide.topAnchor, constant: -16),
+            invite.centerXAnchor.constraint(equalTo: view.centerXAnchor), invite.bottomAnchor.constraint(equalTo: view.safeAreaLayoutGuide.bottomAnchor, constant: -10),
         ])
         studio.root = self
         update()
@@ -58,10 +58,8 @@ final class Root: UIViewController, UITabBarDelegate, @MainActor QLPreviewContro
         bar.isHidden = !s.app || s.modal
         invite.isHidden = !s.door || s.invited
         view.backgroundColor = UIColor(red: CGFloat(s.ground[0]) / 255, green: CGFloat(s.ground[1]) / 255, blue: CGFloat(s.ground[2]) / 255, alpha: 1)
-        invite.configuration?.baseForegroundColor = s.dark ? .white : .night
-        invite.configuration?.baseBackgroundColor = s.dark ? .white.withAlphaComponent(0.16) : .night.withAlphaComponent(0.08)
-        let at = Section.all.firstIndex { $0.id == s.section } ?? 0
-        bar.selectedItem = bar.items?[min(at, Section.tabs.count)]
+        let at = s.sections.firstIndex { $0.id == s.section } ?? 0
+        bar.selectedItem = bar.items?[min(at, Section.inBar)]
         bar.items?.last?.badgeValue = s.waiting > 0 ? (s.waiting > 99 ? "99+" : "\(s.waiting)") : nil
         studio.web.scrollView.bounces = !s.modal
         setNeedsStatusBarAppearanceUpdate()
@@ -69,8 +67,8 @@ final class Root: UIViewController, UITabBarDelegate, @MainActor QLPreviewContro
     }
 
     func tabBar(_ bar: UITabBar, didSelect item: UITabBarItem) {
-        if item.tag < Section.tabs.count { studio.tapped(Section.tabs[item.tag].id); return }
-        let more = UIHostingController(rootView: More(at: studio.screen.section, waiting: studio.screen.waiting, go: { [weak self] id in
+        if item.tag < Section.inBar { studio.tapped(Section.usual[item.tag].id); return }
+        let more = UIHostingController(rootView: More(sections: studio.screen.more, at: studio.screen.section, waiting: studio.screen.waiting, go: { [weak self] id in
             self?.dismiss(animated: true); self?.studio.tapped(id)
         }, phone: { [weak self] in self?.dismiss(animated: true) { self?.showPhone() } }))
         more.sheetPresentationController?.detents = [.medium(), .large()]
@@ -145,11 +143,11 @@ struct Busy: View {
 }
 
 struct More: View {
-    let at: String, waiting: Int, go: (String) -> Void, phone: () -> Void
+    let sections: [Section], at: String, waiting: Int, go: (String) -> Void, phone: () -> Void
     var body: some View {
         List {
             SwiftUI.Section {
-                ForEach(Section.more) { s in
+                ForEach(sections) { s in
                     Button { go(s.id) } label: {
                         HStack { Label(s.name, systemImage: s.symbol).fontWeight(s.id == at ? .semibold : .regular); Spacer(); if s.id == at { Image(systemName: "checkmark").foregroundStyle(.tint) } }
                     }

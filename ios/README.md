@@ -4,13 +4,13 @@ A Swift app around the live studio (`StudioURL` in `Studio/Info.plist`). The scr
 
 | File | Does |
 |---|---|
-| `Studio/bridge.js` | runs in the page: hides the web tab bar, reports what is on screen. It relies on the class names `app`, `door`, `sidebar`, `tabbar`, `count` and `prompter` |
-| `Studio/Studio.swift` | the web view, links, downloads, retrying; the list of sections (keep in step with `TABS` in `src/App.tsx`) |
+| `Studio/bridge.js` | runs in the page: hides the web tab bar, reports what is on screen. It relies on the class names `app`, `signin`, `sidebar`, `tabbar`, `count` and `prompter` |
+| `Studio/Studio.swift` | the web view, links, downloads, retrying. Sections come from the site's sidebar; a new one only needs a symbol here |
 | `Studio/Root.swift` | tab bar, More, cover, share sheet and previews |
 | `Studio/Phone.swift` | Face ID lock and the This iPhone page |
 | `Studio/Reminders.swift` | local reminders read from the calendar link's format (`calendar()` in `server/more.ts`) |
 
-**Install or renew:** plug the phone in, then `TEAM=<Apple team id> PHONE=<UDID> ios/install.sh`. A free Apple team's signature lasts 7 days, then the app won't open until this is run again. The first time, trust the developer under Settings, General, VPN & Device Management.
+**Install or renew:** plug the phone in, then `TEAM=<Apple team id> PHONE=<UDID> ios/install.sh`. A free Apple team's signature lasts 7 days, then the app won't open until this is run again. The first time, trust the developer under Settings, General, VPN & Device Management. The app icon is her profile photo when the live site has one; it is fetched while building and not kept in git.
 
 **Test:** `npm run build`, then `ios/test.sh`. It starts its own servers and data. To try the app by hand, launch a Debug build with `-server http://localhost:4170`.
 
