@@ -7,7 +7,7 @@ docker run -d --name "$name" -p 127.0.0.1:4179:4170 "$1" >/dev/null
 for _ in $(seq 30); do curl -fs "$url/api/health" >/dev/null && break; sleep 1; done
 fail() { echo "FAILED: $1"; docker logs "$name"; exit 1; }
 [ "$(curl -s "$url/api/health")" = "{\"ok\":true,\"build\":\"$2\"}" ] || fail "health"
-curl -fs "$url/" | grep -q '<div id=' || fail "the page"
+[[ "$(curl -fs "$url/")" == *'<div id='* ]] || fail "the page"
 [ "$(curl -s -o /dev/null -w '%{http_code}' "$url/api/files")" = 401 ] || fail "files are not locked"
-docker exec "$name" ffmpeg -hide_banner -filters 2>/dev/null | grep -q ' subtitles ' || fail "ffmpeg cannot burn in subtitles"
+docker exec "$name" sh -c 'printf "1\n00:00:00,000 --> 00:00:01,000\nनमस्ते\n" > /tmp/a.srt && ffmpeg -loglevel error -y -f lavfi -i color=black:s=320x240:d=1 -vf subtitles=/tmp/a.srt -frames:v 1 /tmp/a.png' || fail "ffmpeg cannot burn in subtitles"
 echo "The image works."
