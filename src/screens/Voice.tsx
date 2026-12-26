@@ -5,7 +5,7 @@ import { useFiles, useGet } from '../api';
 import { listen, PITCHES, stopListening, useSound } from '../audio';
 import { analyse, inWords, midiFrom, midiOf, noteName, NOTES, type Check } from '../pitch';
 import { Order, Shelf } from '../shelf';
-import { create, fromIso, newId, remove, save, today, useAll, useItem, when } from '../store';
+import { create, fromIso, newId, remove, save, today, useAll, useCan, useItem, when } from '../store';
 import { Field, Files, Prompter, Select, src, Switch, toast, undoable } from '../ui';
 
 export function Originals({ tabs }: { tabs: ReactNode }) {
@@ -50,7 +50,7 @@ export function Range({ tabs }: { tabs: ReactNode }) {
       <section><h2>Keys for your songs</h2>{!last ? <p className="empty">Save your range first.</p> : !songs.length ? <p className="empty">Add songs to get suggestions.</p> : <ul className="figures">{songs.map((x) => { const k = keyFor(x, last); return <li key={x.id}><span>{x.title || 'Untitled'}<small>{x.low && x.high ? `${x.low} to ${x.high} as you have it` : 'Set its lowest and highest note in the song'}</small></span><b className={k ? '' : 'none'}>{!k ? 'Not known' : k.fits ? 'Fits you now' : `${k.shift ? words(k.shift) : 'Stay here'}${k.sa && k.shift ? `, Sa ${k.sa}` : ''}`}{k?.tight && <small>Wider than your easy range</small>}</b></li>; })}</ul>}<p className="hint">Suggestions keep two semitones free at each end of your range.</p></section></div></>;
 }
 export function Requests({ tabs }: { tabs: ReactNode }) {
-  const { data } = useGet<{ id: string; sort: string; about: string; text: string; at: string; post: string }[]>('/api/comments'), { edit } = useApp(), songs = useAll('song'), by = new Map<string, { title: string; n: number; texts: string[] }>();
+  const { data } = useGet<{ id: string; sort: string; about: string; text: string; at: string; post: string }[]>(useCan('inbox') ? '/api/comments' : null), { edit } = useApp(), songs = useAll('song'), by = new Map<string, { title: string; n: number; texts: string[] }>();
   for (const c of data ?? []) if (c.sort === 'Song request') { const k = (c.about || '').trim().toLowerCase(), x = by.get(k) ?? { title: c.about.trim(), n: 0, texts: [] }; x.n++; x.texts.push(c.text); by.set(k, x); }
   const list = [...by.values()].sort((a, b) => b.n - a.n), any = data?.some((c) => c.sort);
   return <><Head>Songs people asked for in your comments.</Head>{tabs}{list.length ? <ul className="rows">{list.map((r) => { const have = r.title && songs.find((s) => s.title.trim().toLowerCase() === r.title.toLowerCase()); return <li key={r.title}><div className="row still"><span><strong>{r.title || 'No song named'}</strong><small className="clip">“{r.texts[0]}”</small></span><em>{r.n} {r.n === 1 ? 'person' : 'people'}{r.title && (have ? <button className="btn small" onClick={() => edit('song', have.id)}>In your songs</button> : <button className="btn small" onClick={() => { create('song', { title: r.title, notes: `Asked for in comments ${r.n} ${r.n === 1 ? 'time' : 'times'}` }); toast('Added to your songs'); }}>Add to songs</button>)}</em></div></li>; })}</ul> : <p className="empty">{data && !any ? <>Sort your comments first: <a href="#/instagram/comments">open comments</a> and press “Sort comments”.</> : 'No song requests found in your comments yet.'}</p>}</>;

@@ -1,7 +1,7 @@
 import { useState } from 'react';
 import { useApp } from '../App';
 import { del, post, useFiles, useGet } from '../api';
-import { flush, long, save, sync, today, useItem } from '../store';
+import { flush, long, save, sync, today, useCan, useItem } from '../store';
 import { copy, Field, src, toast } from '../ui';
 import { useEffect } from 'react';
 
@@ -10,7 +10,7 @@ export function ReviewPage({ id }: { id: string }) {
   const { go } = useApp(), p = useItem('project', id), files = useFiles(), [ready, setReady] = useState(false), [ok, setOk] = useState(false), [busy, setBusy] = useState(false), [slide, setSlide] = useState(0);
   // Send her latest changes first, so what she approves is what she sees.
   useEffect(() => { flush().catch((e) => toast(e.message)).finally(() => setReady(true)); }, []);
-  const check = useGet<Check>(ready ? `/api/publish/${id}` : null, (d) => !!d.attempt && d.attempt.state !== 'published' && (d.attempt.state === 'approved' && d.attempt.run_at > Date.now() + 30_000 ? 30_000 : 2000));
+  const mayPost = useCan('post'), check = useGet<Check>(ready ? `/api/publish/${id}` : null, (d) => !!d.attempt && d.attempt.state !== 'published' && (d.attempt.state === 'approved' && d.attempt.run_at > Date.now() + 30_000 ? 30_000 : 2000));
   useEffect(() => { if (check.data?.attempt?.state === 'published') void sync(); }, [check.data?.attempt?.state]);
   if (!p) return <p className="empty">This project was deleted.</p>;
   const c = check.data, a = c?.attempt, waiting = a?.state === 'approved' && a.run_at > Date.now(), final = p.finalIds.map((f) => files.data?.files.find((x) => x.id === f)).filter((f) => !!f), f = final[Math.min(slide, final.length - 1)];
@@ -30,11 +30,11 @@ export function ReviewPage({ id }: { id: string }) {
           <p className="cap">{p.format === 'Story' ? 'Stories don’t carry a caption.' : p.caption || 'No caption yet.'}</p>
         </article>
         <div>
-          {a && <section className="status"><h2>{waiting ? 'Approved' : a.state === 'published' ? 'Posted' : 'Posting now'}</h2><p>{waiting ? `Goes out ${new Date(a.run_at).toLocaleString('en-IN', { weekday: 'long', day: 'numeric', month: 'long', hour: 'numeric', minute: '2-digit' })}.` : a.log.at(-1)?.text}</p>{waiting && <button className="btn" disabled={busy} onClick={() => act(() => del(`/api/publish/${id}`), 'Cancelled. Nothing will be posted.')}>Cancel the schedule</button>}{a.state === 'published' && <a className="btn solid" href={`#/content/project/${id}`}>Back to the project</a>}</section>}
+          {a && <section className="status"><h2>{waiting ? 'Approved' : a.state === 'published' ? 'Posted' : 'Posting now'}</h2><p>{waiting ? `Goes out ${new Date(a.run_at).toLocaleString('en-IN', { weekday: 'long', day: 'numeric', month: 'long', hour: 'numeric', minute: '2-digit' })}.` : a.log.at(-1)?.text}</p>{waiting && mayPost && <button className="btn" disabled={busy} onClick={() => act(() => del(`/api/publish/${id}`), 'Cancelled. Nothing will be posted.')}>Cancel the schedule</button>}{a.state === 'published' && <a className="btn solid" href={`#/content/project/${id}`}>Back to the project</a>}</section>}
           {!a && p.stage !== 'Published' && <>
             {c && c.problems.length > 0 && <section><h2>Fix before posting</h2><ul className="points">{c.problems.map((x) => <li key={x}>{x}</li>)}</ul></section>}
             {c && c.reminders.length > 0 && <section><h2>Worth a look</h2><ul className="points">{c.reminders.map((x) => <li key={x}>{x}</li>)}</ul></section>}
-            {c?.canPublish ? <section><h2>Post to @{c.username}</h2>
+            {c?.canPublish && !mayPost ? <p className="lead">When this is ready, ask an admin, or someone with Posting access, to approve it.</p> : c?.canPublish ? <section><h2>Post to @{c.username}</h2>
               <div className="pair"><Field label="Post on" type="date" value={p.date} onChange={(date) => save('project', id, { date })} /><Field label="Time" type="time" value={p.time} onChange={(time) => save('project', id, { time })} /></div>
               <label className="agree"><input type="checkbox" checked={ok} onChange={(e) => setOk(e.target.checked)} /><span>I’ve watched it through and I’m happy with it.</span></label>
               <div className="actions"><button className="btn solid" disabled={!ok || busy || !p.date || c.problems.length > 0} onClick={() => approve('scheduled')}>{p.date ? `Approve for ${long(p.date)}` : 'Pick a day to schedule'}</button><button className="btn" disabled={!ok || busy || c.problems.length > 0} onClick={() => approve('now')}>Approve and post now</button></div>

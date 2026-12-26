@@ -8,7 +8,7 @@
     "start": "node server/index.ts",
     "test": "node --test test/*.test.ts",
     "test:ui": "node e2e/run.ts",
-    "invite": "node server/index.ts new-invite",
+    "link": "node server/index.ts link",
     "backup": "node server/index.ts backup"
   },
   "dependencies": {

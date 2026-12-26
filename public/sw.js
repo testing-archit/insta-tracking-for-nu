@@ -1,5 +1,5 @@
 // Keeps the app opening without a connection. Data has its own offline copy in the app.
-const CACHE = 'avni-7';
+const CACHE = 'avni-8';
 // Save the whole app on the first visit: the page, then every file its code and styles mention.
 const save = async () => {
   const cache = await caches.open(CACHE), done = new Set(), found = (text) => text.match(/assets\/[\w-]+\.(?:js|css|woff2)/g) ?? [];
