@@ -85,11 +85,15 @@ export function Answer() {
   const list = (useGet<Waiting[]>('/api/comments', () => 120_000).data ?? []).filter((c) => !c.replied && !c.hidden);
   return <div className="answer"><header><h2>Comments to answer</h2>{list.length > 0 && <a className="more-link" href="#/instagram/comments">All {list.length}</a>}</header>{list.length ? <ul>{list.slice(0, 5).map((c) => <li key={c.id}><a href="#/instagram/comments"><img src={`/api/instagram/thumb/${c.mediaId}`} alt="" loading="lazy" onError={(e) => { e.currentTarget.style.visibility = 'hidden'; }} /><span><b>{c.text || 'No text'}</b><small>{c.username ? `@${c.username}` : 'Someone'}</small></span></a></li>)}</ul> : <p className="empty">You’re all caught up.</p>}</div>;
 }
-/** The figures a brand asks for first, ready to copy. */
-export function Offer({ o, posts, onCopy }: { o: Overview; posts: Post[]; onCopy: (text: string) => void }) {
-  const s = o.stats; if (!s) return null;
+/** The figures a brand asks for first. */
+export function offerRows(o: Overview, posts: Post[]): [string, string][] {
+  const s = o.stats; if (!s) return [];
   const reels = posts.filter((p) => p.igMediaId && p.format === 'Reel' && p.metrics.views !== undefined).slice(0, 20), views = median(reels.map((p) => p.metrics.views!)), reacts = posts.filter((p) => p.igMediaId && (p.metrics.reach ?? 0) > 0).slice(0, 20).map((p) => (((p.metrics.likes ?? 0) + (p.metrics.comments ?? 0) + (p.metrics.saves ?? 0) + (p.metrics.shares ?? 0)) / p.metrics.reach!) * 100), best = Math.max(0, ...posts.map((p) => p.metrics.views ?? 0)), age = [...(s.audience.age ?? [])].sort((a, b) => b.value - a.value)[0], city = s.audience.city?.[0], india = s.audience.country?.find((c) => c.name === 'IN');
   const rows: [string, string][] = [...(o.profile?.followers != null ? [['Followers', n0(o.profile.followers)] as [string, string]] : []), ...(s.now.reach ? [['Accounts reached in 28 days', n0(s.now.reach)] as [string, string]] : []), ...(views ? [[`Middle of your last ${reels.length} reels`, `${n0(views)} views`] as [string, string]] : []), ...(best ? [['Best post', `${n0(best)} views`] as [string, string]] : []), ...(reacts.length ? [['People reached who react', `${median(reacts).toFixed(1)}%`] as [string, string]] : []), ...(age ? [['Biggest age group', `${age.name}, ${Math.round(age.value)}%`] as [string, string]] : []), ...(city ? [['Top city', city.name.split(',')[0]] as [string, string]] : []), ...(india ? [['Followers in India', `${Math.round(india.value)}%`] as [string, string]] : [])];
+  return rows;
+}
+export function Offer({ o, posts, onCopy }: { o: Overview; posts: Post[]; onCopy: (text: string) => void }) {
+  const rows = offerRows(o, posts); if (!rows.length) return null;
   return <Panel title="Your numbers, for a brand" aside={<button className="btn small" onClick={() => onCopy(rows.map(([a, b]) => `${a}: ${b}`).join('\n'))}>Copy them</button>} span={12}><dl className="offer">{rows.map(([a, b]) => <div key={a}><dt>{a}</dt><dd>{b}</dd></div>)}</dl></Panel>;
 }
 
