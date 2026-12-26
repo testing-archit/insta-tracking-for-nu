@@ -16,6 +16,9 @@ COPY server ./server
 COPY shared ./shared
 COPY --chown=node:node package.json seed*.json ./
 RUN mkdir /data && chown node:node /data
+# The commit this was built from, shown by /api/health.
+ARG BUILD=local
+ENV BUILD=$BUILD
 USER node
 VOLUME /data
 EXPOSE 4170

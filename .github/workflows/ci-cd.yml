@@ -1,0 +1,109 @@
+# Every push and pull request is tested. A push to main that passes is also published and goes live:
+# the image is pushed to GitHub's registry, Watchtower on the server pulls it within a minute, and the last job
+# waits until the live site reports this commit. GitHub holds no key to the server.
+name: CI/CD
+on:
+  push:
+    branches: [main]
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ci-cd-${{ github.ref }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }} # never stop halfway through a release
+
+env:
+  IMAGE: ghcr.io/${{ github.repository }}
+  URL: https://avni.architgupta.tech
+
+jobs:
+  test:
+    name: Types, build and server tests
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
+        with: { node-version: 24, cache: npm }
+      - run: bash .github/install-ffmpeg.sh
+      - run: npm ci --no-audit --no-fund
+      - run: npm run build
+      - run: npm test
+
+  browser:
+    name: Browser tests (${{ matrix.share }})
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    strategy:
+      fail-fast: false
+      matrix:
+        share: [1/4, 2/4, 3/4, 4/4]
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
+        with: { node-version: 24, cache: npm }
+      - run: bash .github/install-ffmpeg.sh
+      - run: npm ci --no-audit --no-fund
+      - run: npm run build
+      - run: npm run test:ui -- ${{ matrix.share }}
+
+  image:
+    name: Image
+    needs: [test, browser]
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    permissions:
+      contents: read
+      packages: write
+    steps:
+      - uses: actions/checkout@v7
+      - uses: docker/setup-buildx-action@v4
+      - name: Build
+        uses: docker/build-push-action@v7
+        with:
+          context: .
+          load: true
+          build-args: BUILD=${{ github.sha }}
+          tags: |
+            ${{ env.IMAGE }}:latest
+            ${{ env.IMAGE }}:${{ github.sha }}
+          cache-from: type=gha
+          cache-to: type=gha,mode=max
+      - name: Try the image
+        run: bash deploy/smoke.sh "$IMAGE:$GITHUB_SHA" "$GITHUB_SHA"
+      - uses: docker/login-action@v4
+        if: github.ref == 'refs/heads/main'
+        with:
+          registry: ghcr.io
+          username: ${{ github.actor }}
+          password: ${{ secrets.GITHUB_TOKEN }}
+      - name: Publish the image that was just tried
+        if: github.ref == 'refs/heads/main'
+        run: docker push "$IMAGE:$GITHUB_SHA" && docker push "$IMAGE:latest"
+
+  live:
+    name: Live site runs this commit
+    needs: image
+    if: github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    timeout-minutes: 12
+    environment:
+      name: production
+      url: ${{ env.URL }}
+    steps:
+      - name: Wait for the server to switch over
+        run: |
+          for i in $(seq 60); do
+            build=$(curl -fsS --max-time 8 "$URL/api/health" | jq -r .build) || build=unreachable
+            echo "$i: live is ${build:-unknown}"
+            [ "$build" = "$GITHUB_SHA" ] && exit 0
+            sleep 10
+          done
+          echo "::error::$URL did not switch to $GITHUB_SHA within 10 minutes"; exit 1
+      - name: Private data is still private
+        run: |
+          code=$(curl -s -o /dev/null -w '%{http_code}' "$URL/api/files")
+          [ "$code" = 401 ] || { echo "::error::/api/files answered $code without signing in"; exit 1; }

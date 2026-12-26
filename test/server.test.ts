@@ -504,7 +504,7 @@ test('a reel posted on Instagram comes in by itself', async () => {
   assert.ok((await call('GET', '/api/results')).json.posts.some((x: any) => x.title === 'Brand new'), 'it joins the results the agents read');
   // Meta's limit pauses background checks instead of hammering it.
   ig.say['GET /77/media'] = [{ error: { message: 'Application request limit reached', code: 4 } }, 400]; check(); await until(() => (mods.db.getSetting('ig_rest') ?? 0) > Date.now());
-  await until(() => ['done', 'failed'].includes(mods.jobs.latest('ig-watch', 'instagram').status)); calls.length = 0; check(); await new Promise((r) => setTimeout(r, 150)); assert.equal(calls.length, 0);
+  await until(() => !mods.db.one("SELECT 1 FROM jobs WHERE type LIKE 'ig-%' AND status NOT IN ('done', 'failed')")); calls.length = 0; check(); await new Promise((r) => setTimeout(r, 150)); assert.equal(calls.length, 0);
   assert.equal((await call('POST', '/api/instagram/refresh', {})).status, 429); assert.equal((await call('GET', '/api/instagram/overview')).json.resting, true); mods.db.delSetting('ig_rest');
 });
 test('comments can be answered once, hidden and deleted, only when she asks', async () => {
