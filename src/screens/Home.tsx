@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'react';
 import { Head, useApp } from '../App';
-import { nextStep, useEvents } from '../plan';
+import { nextStep, useDiary } from '../plan';
 import { addDays, create, flush, fromIso, iso, long, remove, rupees, save, savePrefs, today, useAll, useLetter, usePrefs, when } from '../store';
 import { amount } from '../../shared/constants';
 import { Columns, Stats } from '../charts';
@@ -8,7 +8,7 @@ import { Icon } from '../icons';
 import { useReport, useWaiting } from './Agents';
 import { useResults } from './Insights';
 import { ConnectCard } from '../instagram';
-import { Hero, Latest, Moved, Online, Places, Small, useOverview, Watchers } from './Pulse';
+import { Answer, Formats, Hero, Latest, Moved, Online, Places, Small, useOverview, Watchers } from './Pulse';
 import { KEY_DATES } from '../../shared/dates';
 import { workload } from '../../shared/grow';
 import { Pill, Recorder, Sample, toast, undoable, Upload } from '../ui';
@@ -19,7 +19,7 @@ export const Letter = ({ text, onClose }: { text: string; onClose: () => void })
 export function Home() {
   const { edit, go, make } = useApp();
   const [text, setText] = useState(''), [reading, setReading] = useState(false);
-  const letter = useLetter(), prefs = usePrefs(), events = useEvents(), projects = useAll('project'), todos = useAll('todo'), concepts = useAll('concept'), deals = useAll('deal'), results = useResults(), fresh = results.data?.fresh ?? [], ahead = results.data?.winners ?? [], nudges = workload(events.filter((e) => !e.sample), today()), soon = KEY_DATES.filter((k) => k.date >= today() && k.date <= addDays(today(), 14)).sort((a, b) => a.date.localeCompare(b.date))[0], offers = useWaiting(), dos = useReport('dos').find((r) => Date.now() - fromIso(r.day).getTime() < 14 * 864e5);
+  const letter = useLetter(), prefs = usePrefs(), events = useDiary(), projects = useAll('project'), todos = useAll('todo'), concepts = useAll('concept'), deals = useAll('deal'), results = useResults(), fresh = results.data?.fresh ?? [], ahead = results.data?.winners ?? [], nudges = workload(events.filter((e) => !e.sample && e.type !== 'posted'), today()), soon = KEY_DATES.filter((k) => k.date >= today() && k.date <= addDays(today(), 14)).sort((a, b) => a.date.localeCompare(b.date))[0], offers = useWaiting(), dos = useReport('dos').find((r) => Date.now() - fromIso(r.day).getTime() < 14 * 864e5);
   const now = today(), d = fromIso(now), monday = addDays(iso(d), -((d.getDay() + 6) % 7)), days = Array.from({ length: 7 }, (_, i) => addDays(monday, i));
   const [day, setDay] = useState(now);
   const late = events.filter((e) => e.date < now && e.type !== 'posted'), [next, ...rest] = events.filter((e) => e.date >= now && e.type !== 'posted').sort((a, b) => (a.date + a.time).localeCompare(b.date + b.time)), after = rest.slice(0, 3), ideas = useAll('idea');
@@ -47,9 +47,9 @@ export function Home() {
       <Head title={`${greeting()}, Avni`} action={<button className="btn solid" onClick={() => make('project', { stage: 'Planning' })}>New project</button>}>{long(now)}</Head>
       {reading ? <Letter text={letter} onClose={() => { setReading(false); savePrefs({ letterOpened: true }); }} /> : letter && !prefs.letterOpened && <section className="notice"><p>There’s a letter for you.</p><button className="btn solid" onClick={() => setReading(true)}>Open it</button></section>}
       {!prefs.igLater && <ConnectCard onLater={() => { savePrefs({ igLater: true }); toast('You can connect any time from Profile, Settings'); }} />}
-      {live && <div className="bento"><Hero o={ig!} posts={mine} /><section className="panel up-next s4">{upNext}</section><Small o={ig!} /><Latest posts={mine} n={8} span={8} /><Moved o={ig!} /><Watchers o={ig!} /><Online o={ig!} /><Places o={ig!} by="city" title="Cities" /></div>}
+      {live && <div className="bento"><Hero o={ig!} posts={mine} /><section className="panel up-next s4">{upNext}{ig!.can.comments && <Answer />}</section><Small o={ig!} /><Latest posts={mine} n={8} span={8} /><Moved o={ig!} /><Watchers o={ig!} span={3} /><Formats o={ig!} span={3} /><Online o={ig!} span={3} /><Places o={ig!} by="city" title="Cities" span={3} /></div>}
       <Stats items={[
-        { name: 'Posted this week', value: String(posts.filter((e) => e.type === 'posted').length), note: posts.length ? `of ${posts.length} planned` : 'nothing planned yet', icon: 'sent', href: '#/calendar/calendar' },
+        { name: 'Posted this week', value: String(posts.filter((e) => e.type === 'posted').length), note: posts.some((e) => e.type === 'post') ? `${posts.filter((e) => e.type === 'post').length} more planned` : 'nothing else planned', icon: 'sent', href: '#/calendar/calendar' },
         { name: 'In progress', value: String(open.length), note: open.length === 1 ? 'project' : 'projects', icon: 'content', href: '#/content/projects' },
         { name: 'Ideas', value: String(ideas.length), note: waiting ? `${waiting} new to review` : 'saved', icon: 'idea', href: '#/content/ideas' },
         { name: 'Owed to you', value: rupees(owed), note: overdue ? `${rupees(overdue)} late` : 'nothing late', icon: 'rupee', href: '#/brands/deals' },
@@ -59,7 +59,7 @@ export function Home() {
           {viewed.length ? <><Columns format={(n) => n.toLocaleString('en-IN')} items={viewed.map((p) => ({ key: p.key, label: fromIso(p.date).toLocaleDateString('en-IN', { day: 'numeric', month: 'short' }), value: p.metrics.views!, tip: `${p.title}: ${p.metrics.views!.toLocaleString('en-IN')} views`, onOpen: () => (p.projectId ? edit('project', p.projectId) : go('insights/results')) }))} />{results.sample && <p className="hint">Sample numbers, made up.</p>}</> : <p className="empty">Post something and add its views, or connect Instagram, to see a chart here.</p>}</section>}
         {!live && <section className="up-next">{upNext}</section>}
         <section className="week-panel"><div className="section-head"><h2>This week</h2><button className="btn small quiet" onClick={() => go('calendar/calendar')}>Open calendar</button></div>
-          <ol className="planner">{days.map((x) => <li key={x} aria-current={x === now ? 'date' : undefined}><header><small>{fromIso(x).toLocaleDateString('en-IN', { weekday: 'short' })}</small><b>{fromIso(x).getDate()}</b></header>{events.filter((e) => e.date === x).slice(0, 4).map((e) => <button key={e.key} className={e.type} onClick={() => edit(e.open[0], e.open[1])}><strong>{e.title}</strong><small>{e.type === 'post' ? 'Post' : e.note}{e.time && `, ${e.time}`}</small></button>)}</li>)}</ol>
+          <ol className="planner">{days.map((x) => <li key={x} aria-current={x === now ? 'date' : undefined}><header><small>{fromIso(x).toLocaleDateString('en-IN', { weekday: 'short' })}</small><b>{fromIso(x).getDate()}</b></header>{events.filter((e) => e.date === x).slice(0, 4).map((e) => <button key={e.key} className={e.type} onClick={() => edit(e.open[0], e.open[1])}>{e.img && <img src={`/api/instagram/thumb/${e.img}`} alt="" loading="lazy" />}<strong>{e.title}</strong><small>{e.type === 'post' ? 'Post' : e.note}{e.time && `, ${e.time}`}</small></button>)}</li>)}</ol>
           <div className="strip-days" role="group" aria-label="Days this week">{days.map((x) => { const its = events.filter((e) => e.date === x); return <button key={x} aria-pressed={day === x} aria-current={x === now ? 'date' : undefined} aria-label={`${long(x)}, ${its.length} planned`} onClick={() => setDay(x)}><small>{fromIso(x).toLocaleDateString('en-IN', { weekday: 'short' })}</small><b>{fromIso(x).getDate()}</b><span>{its.slice(0, 3).map((e) => <i key={e.key} className={`dot ${e.type}`} />)}</span></button>; })}</div>
           <div className="day-list">{on.length ? <ul className="rows">{on.map(row)}</ul> : <p className="empty">{day === now ? 'Nothing planned today.' : `Nothing planned for ${when(day)}.`}</p>}</div>
         </section>

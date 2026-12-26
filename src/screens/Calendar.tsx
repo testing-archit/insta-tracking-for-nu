@@ -2,7 +2,9 @@ import { useState } from 'react';
 import { STAGES } from '../../shared/constants';
 import { Head, useApp } from '../App';
 import { useGet } from '../api';
-import { nextStep, useEvents } from '../plan';
+import { nextStep, useDiary } from '../plan';
+import { n0 } from '../charts';
+import { useResults } from './Insights';
 import { fromIso, getItem, iso, long, save, today, useAll, type Project } from '../store';
 import { Sample, Tabs, toast, useDrag } from '../ui';
 import { KEY_DATES } from '../../shared/dates';
@@ -13,23 +15,25 @@ const tabs = (at: string) => <Tabs base="calendar" at={at} items={[['calendar', 
 export function CalendarPages({ route }: { route: string[] }) { return route[1] === 'pipeline' ? <Pipeline /> : route[1] === 'log' ? <Log /> : route[1] === 'filming' ? <FilmingDays tabs={tabs('filming')} /> : route[1] === 'dates' ? <KeyDates tabs={tabs('dates')} /> : <Calendar />; }
 
 function Calendar() {
-  const { edit, make } = useApp(), events = useEvents(), now = today(), [day, setDay] = useState(now), [month, setMonth] = useState(now.slice(0, 7));
+  const { edit, make } = useApp(), events = useDiary(), r = useResults(), now = today(), [day, setDay] = useState(now), [month, setMonth] = useState(now.slice(0, 7));
   const first = fromIso(`${month}-01`), lead = (first.getDay() + 6) % 7, days = new Date(first.getFullYear(), first.getMonth() + 1, 0).getDate();
   const move = (n: number) => { const m = iso(new Date(first.getFullYear(), first.getMonth() + n, 1)).slice(0, 7); setMonth(m); setDay(m === now.slice(0, 7) ? now : `${m}-01`); };
   const drag = useDrag((what, date) => { const [kind, id] = what.split(':'), p = getItem('project', id); if (!p) return; const key = kind === 'shoot' ? 'shootDate' : 'date', old = p[key]; if (old === date) return; save('project', id, { [key]: date }); setDay(date); toast(`${p.title || 'Moved'}: ${kind === 'shoot' ? 'shoot' : 'post'} on ${long(date)}`, () => save('project', id, { [key]: old })); });
   const special = new Map(KEY_DATES.map((k) => [k.date, k.name])), busy = workload(events.filter((e) => !e.sample), now), its = events.filter((e) => e.date === day), loose = useAll('project').filter((p) => !p.date && !['Published', 'Scheduled'].includes(p.stage));
+  const up = events.filter((e) => e.type === 'posted' && e.date.startsWith(month)), seen = r.sample ? 0 : r.posts.filter((p) => p.date.startsWith(month)).reduce((n, p) => n + (p.metrics.views ?? 0), 0), ahead = events.filter((e) => e.type !== 'posted' && e.date.startsWith(month) && e.date >= now).length;
   return (
     <div ref={drag}>
-      <Head action={<div className="stepper"><button className="btn" onClick={() => move(-1)} aria-label="Previous month">Back</button><button className="btn" onClick={() => move(1)} aria-label="Next month">Next</button></div>}>{first.toLocaleDateString('en-IN', { month: 'long', year: 'numeric' })}</Head>{tabs('calendar')}
+      <Head action={<div className="stepper"><button className="btn" onClick={() => move(-1)} aria-label="Previous month">Back</button><button className="btn" onClick={() => move(1)} aria-label="Next month">Next</button></div>}>{first.toLocaleDateString('en-IN', { month: 'long', year: 'numeric' })}{up.length > 0 && `. ${up.length} posted${seen ? `, ${n0(seen)} views on them so far` : ''}`}{ahead > 0 && `. ${ahead} still planned`}</Head>{tabs('calendar')}
       {busy.length > 0 && <ul className="gentle" aria-label="A gentle nudge">{busy.map((b) => <li key={b}>{b}</li>)}</ul>}
-      <div className="month">{['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun'].map((d) => <span key={d} className="dow">{d}</span>)}
-        {Array.from({ length: days }, (_, i) => { const d = `${month}-${String(i + 1).padStart(2, '0')}`, on = events.filter((e) => e.date === d); return <button key={d} data-drop={d} style={i ? undefined : { gridColumnStart: lead + 1 }} aria-pressed={day === d} aria-current={d === now ? 'date' : undefined} title={special.get(d)} aria-label={`${long(d)}${special.has(d) ? `, ${special.get(d)}` : ''}${on.length ? `, ${on.length} planned` : ''}`} onClick={() => setDay(d)}><b>{i + 1}{special.has(d) && <u aria-hidden="true" />}</b>{on.slice(0, 3).map((e) => <i key={e.key} className={e.type} data-drag={e.drag || undefined}><span>{e.title}</span></i>)}</button>; })}
+      <div className="cal"><div><div className="month">{['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun'].map((d) => <span key={d} className="dow">{d}</span>)}
+        {Array.from({ length: days }, (_, i) => { const d = `${month}-${String(i + 1).padStart(2, '0')}`, on = events.filter((e) => e.date === d); return <button key={d} data-drop={d} style={i ? undefined : { gridColumnStart: lead + 1 }} aria-pressed={day === d} aria-current={d === now ? 'date' : undefined} title={special.get(d)} aria-label={`${long(d)}${special.has(d) ? `, ${special.get(d)}` : ''}${on.length ? `, ${on.length} ${on.every((e) => e.type === 'posted') ? 'posted' : 'planned'}` : ''}`} onClick={() => setDay(d)}><b>{i + 1}{special.has(d) && <u aria-hidden="true" />}</b>{on.some((e) => e.img) && <span className="pics">{on.filter((e) => e.img).slice(0, 3).map((e) => <img key={e.key} src={`/api/instagram/thumb/${e.img}`} alt="" loading="lazy" onError={(x) => { x.currentTarget.hidden = true; }} />)}</span>}{on.filter((e) => !e.img).slice(0, 3).map((e) => <i key={e.key} className={e.type} data-drag={e.drag || undefined}><span>{e.title}</span></i>)}</button>; })}
       </div>
-      <ul className="legend"><li><i className="shoot" />Shoot</li><li><i className="post" />Post</li><li><i className="posted" />Posted</li><li><i className="work" />Brand work</li><li><i className="money" />Payment</li><li><u />Festival or key date</li></ul>
+      <ul className="legend"><li><i className="shoot" />Shoot</li><li><i className="post" />Post</li><li><i className="posted" />Posted</li><li><i className="work" />Brand work</li><li><i className="money" />Payment</li><li><u />Festival or key date</li></ul></div><div>
       <section><div className="section-head"><h2>{day === now ? 'Today' : long(day)}{special.has(day) && <small>{special.get(day)}</small>}</h2><button className="btn solid" onClick={() => make('project', { date: day, stage: 'Planning' })}>Plan a post</button></div>
-        {its.length ? <ul className="rows">{its.map((e) => <li key={e.key} data-drag={e.drag || undefined}><button className="row" onClick={() => edit(e.open[0], e.open[1])}><i className={`dot ${e.type}`} /><span><strong>{e.title}{e.sample && <Sample />}</strong><small>{e.note}</small></span><em>{e.time}</em></button></li>)}</ul> : <p className="empty">Nothing planned for this day.</p>}
+        {its.length ? <ul className="rows">{its.map((e) => <li key={e.key} data-drag={e.drag || undefined}><button className="row" onClick={() => edit(e.open[0], e.open[1])}>{e.img ? <img src={`/api/instagram/thumb/${e.img}`} alt="" /> : <i className={`dot ${e.type}`} />}<span><strong>{e.title}{e.sample && <Sample />}</strong><small>{e.note}</small></span><em>{e.time}</em></button></li>)}</ul> : <p className="empty">Nothing planned for this day.</p>}
       </section>
       {loose.length > 0 && <section><h2>No date yet</h2><p className="hint">Drag one onto a day. On a phone, press and hold first.</p><ul className="chips">{loose.map((p) => <li key={p.id} data-drag={`post:${p.id}`}><button onClick={() => edit('project', p.id)}>{p.title || 'Untitled'}</button></li>)}</ul></section>}
+      </div></div>
     </div>
   );
 }

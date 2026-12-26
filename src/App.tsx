@@ -40,15 +40,14 @@ const ON_PHONE = 4; // the rest sit behind More
 const readRoute = () => { const r = location.hash.replace(/^#\//, '').split('/').map(decodeURIComponent); return `${r[0]}/${r[1]}` === 'insights/comments' ? ['instagram', 'comments'] : TABS.some((t) => t.path === r[0]) ? r : ['home']; };
 const tabOf = (r: string[]) => TABS.findIndex((t) => t.path === r[0]);
 
-const Brand = () => <a className="brand" href="#/home"><img src="/icon-192.png" alt="" />Avni’s Studio</a>;
 function Nav({ at }: { at: number }) {
   const [more, setMore] = useState(false), { playing } = useSound(), ig = useOverview().data, waiting = useGet<{ replied: boolean; hidden: boolean }[]>(ig?.connected ? '/api/comments' : null, () => 120_000).data?.filter((c) => !c.replied && !c.hidden).length ?? 0;
   useEffect(() => { const f = () => setMore(false); addEventListener('hashchange', f); return () => removeEventListener('hashchange', f); }, []);
   const link = (t: (typeof TABS)[number], i: number, cls = '') => <a key={t.path} className={cls} href={`#/${t.path}`} aria-current={at === i ? 'page' : undefined} onClick={() => setMore(false)}><Icon name={t.path} /><span>{t.name}</span>{t.path === 'music' && playing && <i title="Tanpura is playing" />}{t.path === 'instagram' && waiting > 0 && <span className="count" title="Comments waiting for a reply">{waiting > 99 ? '99+' : waiting}</span>}</a>;
-  const p = ig?.connected ? ig.profile : null, who = p && <a className="who" href="#/instagram">{p.picture && <img src="/api/instagram/picture" alt="" />}<span><b>{p.name || `@${ig!.account!.username}`}</b>{p.followers !== null && <small>{n0(p.followers)} followers</small>}</span></a>;
+  const p = ig?.connected ? ig.profile : null, who = <a className="who" href="#/home">{p?.picture && <img src="/api/instagram/picture" alt="" />}<span><b>Avni’s Studio</b>{p && p.followers !== null && <small>{n0(p.followers)} followers</small>}</span></a>;
   return (
     <>
-      <div className="sidebar"><Brand />{who}<nav aria-label="Sections">{TABS.map((t, i) => link(t, i))}</nav>{!who && <Account />}{ig?.problem && <Account />}</div>
+      <div className="sidebar">{who}<nav aria-label="Sections">{TABS.map((t, i) => link(t, i))}</nav>{(!p || ig?.problem) && <Account />}</div>
       <nav className="tabbar" aria-label="Sections">{TABS.slice(0, ON_PHONE).map((t, i) => link(t, i))}<button aria-current={at >= ON_PHONE ? 'page' : undefined} onClick={() => setMore(true)}><Icon name="more" /><span>{at >= ON_PHONE ? TABS[at].name : 'More'}</span></button></nav>
       {more && <Sheet label="More" onClose={() => setMore(false)}><nav className="more" aria-label="More sections">{TABS.slice(ON_PHONE).map((t, i) => link(t, i + ON_PHONE))}</nav><Account /></Sheet>}
     </>

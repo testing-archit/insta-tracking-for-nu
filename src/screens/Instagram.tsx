@@ -1,17 +1,17 @@
 import { useEffect, useRef, useState, type ReactNode } from 'react';
 import type { Metric } from '../../shared/constants';
 import { COMMENT_SORTS } from '../../shared/constants';
-import { METRIC_NAMES } from '../../shared/results';
+import { median, METRIC_NAMES } from '../../shared/results';
 import { Head } from '../App';
 import { askAi, del, post, useGet } from '../api';
 import { Icon } from '../icons';
 import { Setup, useConnect } from '../instagram';
 import { ago, create, fromIso, remove, save, useAll, useItem } from '../store';
-import { copy, Field, Proposals, Select, Sheet, Switch, Tabs, toast, undoable } from '../ui';
+import { copy, Field, Proposals, Select, Sheet, Switch, Tabs, toast, undoable, useWide } from '../ui';
 import { useReport } from './Agents';
 import { finish } from './Create';
 import { TagSheet, useResults } from './Insights';
-import { Ages, Formats, Funnel, Hero, Hold, Latest, Library, Moved, Online, Places, Season, Small, Stories, useOverview, Watchers, type Overview } from './Pulse';
+import { Ages, Formats, Funnel, Hero, Hold, Latest, Library, Moved, Online, Places, Season, Small, Stories, useOverview, Watchers, Weekdays, type Overview } from './Pulse';
 
 const num = (n: number) => (Math.round(n * 10) / 10).toLocaleString('en-IN'), NONE = 'Not available';
 const short = (d: string) => fromIso(d).toLocaleDateString('en-IN', { day: 'numeric', month: 'short' });
@@ -48,14 +48,14 @@ function Home({ o }: { o: Overview }) {
   if (!s) return <Missing>{o.notes.account ? `Instagram said: ${o.notes.account}` : 'Account numbers are on their way. This can take a minute after connecting.'}</Missing>;
   return <div className="bento">
     <Hero o={o} posts={posts} />
-    <section className="panel me s4">{p.picture && <img src="/api/instagram/picture" alt="" />}<h2>{p.name || `@${o.account!.username}`}</h2><p>@{o.account!.username}</p>{p.bio && <p className="bio">{p.bio}</p>}{p.website && /^https?:/.test(p.website) && <a href={p.website} target="_blank" rel="noreferrer">{p.website.replace(/^https?:\/\//, '')}</a>}<dl>{([['Followers', p.followers], ['Following', p.following], ['Posts', p.posts]] as const).map(([n, v]) => <div key={n}><dt>{n}</dt><dd>{v === null ? NONE : num(v)}</dd></div>)}</dl></section>
+    <section className="panel me s4">{p.picture && <img src="/api/instagram/picture" alt="" />}<h2>{p.name || `@${o.account!.username}`}</h2><p>@{o.account!.username}</p>{p.bio && <p className="bio">{p.bio}</p>}{p.website && /^https?:/.test(p.website) && <a href={p.website} target="_blank" rel="noreferrer">{p.website.replace(/^https?:\/\//, '')}</a>}<dl>{([['Followers', p.followers], ['Following', p.following], ['Posts', p.posts]] as const).map(([n, v]) => <div key={n}><dt>{n}</dt><dd>{v === null ? NONE : num(v)}</dd></div>)}</dl>{(s.now.website_clicks !== undefined || s.now.profile_links_taps !== undefined) && <p className="taps">{[s.now.profile_links_taps !== undefined && `${num(s.now.profile_links_taps)} taps on your email and contact buttons`, s.now.website_clicks !== undefined && `${num(s.now.website_clicks)} on your link`].filter(Boolean).join(', ')} in 28 days.</p>}</section>
     <Small o={o} />
     <Watchers o={o} /><Formats o={o} /><Moved o={o} />
     <Funnel o={o} /><Online o={o} />
     <Latest posts={posts} n={10} />
     <Library posts={posts} /><Hold posts={posts} />
     <Ages o={o} /><Places o={o} by="city" title="Cities" /><Places o={o} by="country" title="Countries" />
-    <Season o={o} posts={posts} /><Places o={o} by="gender" title="Women and men" />
+    <Season o={o} posts={posts} /><Weekdays posts={posts} />
     <Stories o={o} />
     <div className="s12"><Working /></div>
     <p className="foot s12">{short(s.from)} to {short(s.to)}, straight from Instagram, compared with the 28 days before. It can run two days behind. Anything it doesn’t share says so.</p>
@@ -84,43 +84,45 @@ function Posts({ o, first = '' }: { o: Overview; first?: string }) {
     <>
       {!o.can.insights && <Missing>{noInsights}</Missing>}
       <div className="pair filters"><Select label="Show" value={type} onChange={setType} options={['All', ...['Reel', 'Photo', 'Carousel', 'Story'].filter((t) => data.some((m) => m.type === t))].map((t) => [t, t === 'All' ? 'All posts' : t === 'Story' ? 'Stories' : `${t}s`])} /><Select label="Sort by" value={sort} onChange={setSort} options={[['at', 'Newest'], ...(['views', 'reach', 'likes', 'comments', 'saves', 'shares'] as Metric[]).map((m): [string, string] => [m, `Most ${METRIC_NAMES[m].toLowerCase()}`])]} /></div>
-      <ul className="grid big media">{list.slice(0, show).map((m) => <li key={m.id}><button onClick={() => setOpen(m.id)} aria-label={`${m.type}: ${m.caption.split('\n')[0] || 'no caption'}`}><span className="pic"><img src={`/api/instagram/thumb/${m.id}`} alt="" loading="lazy" onError={(e) => { e.currentTarget.style.visibility = 'hidden'; }} />{m.isNew && <em>New</em>}</span><strong>{m.caption.split('\n')[0] || `${m.type} without a caption`}</strong><small>{m.metrics[by] === undefined ? `${METRIC_NAMES[by as Metric]}: not available` : `${num(m.metrics[by])} ${METRIC_NAMES[by as Metric].toLowerCase()}`}</small></button></li>)}</ul>
+      <ul className="grid big media">{list.slice(0, show).map((m) => <li key={m.id}><button onClick={() => setOpen(m.id)} aria-label={`${m.type}: ${m.caption.split('\n')[0] || 'no caption'}`}><span className="pic"><img src={`/api/instagram/thumb/${m.id}`} alt="" loading="lazy" onError={(e) => { e.currentTarget.style.visibility = 'hidden'; }} />{m.isNew && <em>New</em>}<b className="kind">{m.type}</b></span><strong>{m.caption.split('\n')[0] || `${m.type} without a caption`}</strong><small>{m.metrics[by] === undefined ? `${METRIC_NAMES[by as Metric]}: not available` : `${num(m.metrics[by])} ${METRIC_NAMES[by as Metric].toLowerCase()}`}</small></button></li>)}</ul>
       {list.length > show && <button className="btn" onClick={() => setShow(show + 30)}>Show more</button>}
       <p className="hint">{data.length} {data.length === 1 ? 'post' : 'posts'}{data.length >= 300 && ', the newest 300 when you connected plus everything since'}. New ones are looked for every few minutes while the app is running.</p>
-      {picked && <PostSheet m={picked} can={o.can} onClose={() => setOpen('')} reload={reload} />}
+      {picked && <PostSheet m={picked} usual={(k) => { const v = data.filter((x) => x.type === picked.type && x.id !== picked.id && x.metrics[k] !== undefined).slice(0, 40).map((x) => x.metrics[k]); return v.length > 4 ? median(v) : 0; }} can={o.can} onClose={() => setOpen('')} reload={reload} />}
     </>
   );
 }
-function PostSheet({ m, can, onClose, reload }: { m: Media; can: Overview['can']; onClose: () => void; reload: () => Promise<void> }) {
+function PostSheet({ m, usual, can, onClose, reload }: { m: Media; usual: (k: string) => number; can: Overview['can']; onClose: () => void; reload: () => Promise<void> }) {
   const r = useResults(), p = r.posts.find((x) => x.igMediaId === m.id), [tag, setTag] = useState(false), [mine, setMine] = useState(''), [busy, setBusy] = useState(false), t = useItem('posttag', `tag-${m.id}`);
   const comments = async (on: boolean) => { try { await post(`/api/instagram/posts/${m.id}/comments`, { on }); await reload(); toast(on ? 'Comments are on for this post' : 'Comments are off for this post'); } catch (e) { fail(e); } };
   if (tag && p) return <TagSheet p={p} onClose={() => { setTag(false); void r.reload(); }} />;
-  return <Sheet label={m.type} onClose={onClose}><p className="lead caption">{m.caption || 'No caption.'}</p><p className="hint">Posted {new Date(m.at).toLocaleString('en-IN', { day: 'numeric', month: 'long', year: 'numeric', hour: 'numeric', minute: '2-digit' })}</p>
-    <ul className="figures">{SHOWN.filter(([k]) => applies(m.type, k)).map(([k, name]) => <li key={k}><span>{name}</span><b className={m.metrics[k] === undefined ? 'none' : ''}>{m.metrics[k] === undefined ? NONE : say(k, m.metrics[k])}</b></li>)}</ul>
-    <p className="hint">{m.fetched ? `Numbers from Instagram, updated ${ago(m.fetched)}.` : 'Only likes and comments so far.'} “{NONE}” means Instagram sent no figure for this post.</p>
+  return <Sheet label={m.type} onClose={onClose}><div className="post-top"><img src={`/api/instagram/thumb/${m.id}`} alt="" onError={(e) => { e.currentTarget.hidden = true; }} /><div><p className="caption">{m.caption || 'No caption.'}</p><p className="hint">Posted {new Date(m.at).toLocaleString('en-IN', { day: 'numeric', month: 'long', year: 'numeric', hour: 'numeric', minute: '2-digit' })}</p></div></div>
+    <ul className="figures against">{SHOWN.filter(([k]) => applies(m.type, k)).map(([k, name]) => { const v = m.metrics[k], u = usual(k); return <li key={k}><span>{name}{v !== undefined && u > 0 && <small>Usually {say(k, u)}</small>}</span><b className={v === undefined ? 'none' : ''}>{v === undefined ? NONE : say(k, v)}</b>{v !== undefined && u > 0 && <i><u style={{ width: `${Math.min(100, (v / u) * 50)}%` }} /><s /></i>}</li>; })}</ul>
+    <p className="hint">{m.fetched ? `Numbers from Instagram, updated ${ago(m.fetched)}.` : 'Only likes and comments so far.'} The mark in the middle of each bar is your usual for this kind of post.</p>
     {can.comments && m.commentsOn !== null && <Switch label="Let people comment" hint="Changes the post on Instagram" on={m.commentsOn} onChange={comments} />}
     {can.comments && m.commentsOn !== false && <div className="write"><Field label="Add a comment as you" rows={1} value={mine} onChange={setMine} /><button className="btn" disabled={!mine.trim() || busy} onClick={async () => { setBusy(true); try { await post(`/api/instagram/posts/${m.id}/write`, { message: mine }); setMine(''); toast('Comment posted'); } catch (e) { fail(e); } setBusy(false); }}>Post comment on Instagram</button></div>}
     <div className="actions">{m.url && <a className="btn" href={m.url} target="_blank" rel="noreferrer">Open on Instagram</a>}{p && <button className="btn" onClick={() => setTag(true)}>{t?.pillar ? 'Change tags' : 'Tag it'}</button>}</div></Sheet>;
 }
 
-interface C { id: string; text: string; username: string; at: string; likes?: number; hidden: boolean; replied: boolean; sort: string; about: string; privately: boolean; replies: { id: string; text: string; username: string }[]; post: string; url: string }
+interface C { id: string; mediaId?: string; text: string; username: string; at: string; likes?: number; hidden: boolean; replied: boolean; sort: string; about: string; privately: boolean; replies: { id: string; text: string; username: string }[]; post: string; url: string }
 function Comments({ o }: { o: Overview }) {
   const list = useGet<C[]>(o.connected ? '/api/comments' : null, () => 60_000), [busy, setBusy] = useState(false), [open, setOpen] = useState(''), [text, setText] = useState(''), [paste, setPaste] = useState(''), [only, setOnly] = useState('todo'), [sure, setSure] = useState(''), can = o.can.comments, [kind, setKind] = useState(''), unsorted = (list.data ?? []).filter((c) => !c.sort && c.text).length, sorted = (list.data ?? []).some((c) => c.sort);
   const sortAll = () => run(async () => finish(((await post('/api/comments/sort')) as any).job), 'Comments sorted');
   const run = async (f: () => Promise<unknown>, done: string) => { setBusy(true); try { await f(); toast(done); await list.reload(); } catch (e) { fail(e); } setBusy(false); };
   const refresh = async () => { setBusy(true); try { list.setData(await post<C[]>('/api/comments/refresh')); } catch (e) { fail(e); } setBusy(false); };
   const shown = (list.data ?? []).filter((c) => (!kind || c.sort === kind) && (only === 'todo' ? !c.replied && !c.hidden : only === 'hidden' ? c.hidden : true)), count = (list.data ?? []).filter((c) => !c.replied && !c.hidden).length;
-  return <>
-    {can ? <><div className="bar"><Select label="Show" value={only} onChange={setOnly} options={[['todo', `Waiting for a reply${count ? ` (${count})` : ''}`], ['all', 'All comments'], ['hidden', 'Hidden']]} /><button className="btn" disabled={busy} onClick={refresh}>{busy ? 'Working…' : 'Get new comments'}</button>{unsorted > 0 && <button className="btn" disabled={busy} onClick={sortAll}>Sort comments</button>}</div>
-      {sorted ? <div className="filters" role="group" aria-label="Kind of comment">{['', ...COMMENT_SORTS].filter((k) => !k || list.data?.some((c) => c.sort === k)).map((k) => <button key={k} aria-pressed={kind === k} onClick={() => setKind(k)}>{k || 'All kinds'}</button>)}</div> : unsorted > 0 && <p className="hint">Sorting groups comments into questions, song requests, praise, brands and spam. The words go to Google’s Gemini, without anyone’s name. After the first time, new ones are sorted by themselves.</p>}
-      {shown.length ? <ul className="rows">{shown.map((c) => <li key={c.id}><button className="row" aria-expanded={open === c.id} onClick={() => { setOpen(open === c.id ? '' : c.id); setText(''); setSure(''); }}><span><strong>{c.text || 'No text'}</strong><small>{c.username ? `@${c.username}` : 'Someone'} on “{c.post || 'a post'}”{c.sort && c.sort !== 'Other' && `, ${c.sort.toLowerCase()}`}</small></span><em>{c.hidden ? 'Hidden' : c.replied ? 'Replied' : ago(Date.parse(c.at.replace('+0000', 'Z')))}</em></button>
-        {open === c.id && <div className="version">{c.replies.map((r) => <p key={r.id} className="under"><b>{r.username ? `@${r.username}` : 'Someone'}</b> {r.text}</p>)}
+  const wide = useWide(), at = open || (wide ? shown[0]?.id ?? '' : ''), picked = shown.find((c) => c.id === at) ?? shown[0], posts = useResults().posts, on = (c: C) => posts.find((p) => p.igMediaId === c.mediaId);
+  const detail = (c: C) => <>{c.replies.map((r) => <p key={r.id} className="under"><b>{r.username ? `@${r.username}` : 'Someone'}</b> {r.text}</p>)}
           {!c.replied && !c.hidden && <><Field label="Your reply" rows={2} value={text} onChange={setText} /><Proposals small task="comment" text={c.text} button="Suggest replies" use={setText} /><Saved use={setText} text={text} /></>}
           <div className="actions">{!c.replied && !c.hidden && <button className="btn solid" disabled={!text.trim() || busy} onClick={() => run(async () => { await post(`/api/comments/${c.id}/reply`, { message: text }); setText(''); }, 'Reply posted')}>Post reply on Instagram</button>}
             {o.can.messages && !c.privately && Date.now() - Date.parse(c.at.replace('+0000', 'Z')) < 7 * 864e5 && <button className="btn" disabled={!text.trim() || busy || c.replied} title="Sends your text as a private message. Instagram allows one for each comment." onClick={() => run(async () => { await post(`/api/comments/${c.id}/private`, { message: text }); setText(''); }, 'Private message sent')}>Send it as a private message</button>}
             <button className="btn" disabled={busy} onClick={() => run(() => post(`/api/comments/${c.id}/hide`, { hidden: !c.hidden }), c.hidden ? 'Everyone can see it again' : 'Hidden on Instagram')}>{c.hidden ? 'Show again' : 'Hide'}</button>
             {sure === c.id ? <><button className="btn danger" disabled={busy} onClick={() => run(() => del(`/api/comments/${c.id}`), 'Comment deleted')}>Delete it for good</button><button className="btn quiet" onClick={() => setSure('')}>Keep it</button></> : <button className="btn quiet" onClick={() => setSure(c.id)}>Delete</button>}
-            {c.url && <a className="btn quiet" href={c.url} target="_blank" rel="noreferrer">Open post</a>}</div></div>}</li>)}</ul> : <p className="empty">{list.data?.length ? 'Nothing here. You’re all caught up.' : 'No comments here yet. Get new comments to check your recent posts.'}</p>}</>
+            {c.url && <a className="btn quiet" href={c.url} target="_blank" rel="noreferrer">Open post</a>}</div></>;
+  return <>
+    {can ? <><div className="bar"><Select label="Show" value={only} onChange={setOnly} options={[['todo', `Waiting for a reply${count ? ` (${count})` : ''}`], ['all', 'All comments'], ['hidden', 'Hidden']]} /><button className="btn" disabled={busy} onClick={refresh}>{busy ? 'Working…' : 'Get new comments'}</button>{unsorted > 0 && <button className="btn" disabled={busy} onClick={sortAll}>Sort comments</button>}</div>
+      {sorted ? <div className="filters" role="group" aria-label="Kind of comment">{['', ...COMMENT_SORTS].filter((k) => !k || list.data?.some((c) => c.sort === k)).map((k) => <button key={k} aria-pressed={kind === k} onClick={() => setKind(k)}>{k || 'All kinds'}</button>)}</div> : unsorted > 0 && <p className="hint">Sorting groups comments into questions, song requests, praise, brands and spam. The words go to Google’s Gemini, without anyone’s name. After the first time, new ones are sorted by themselves.</p>}
+      {shown.length ? <div className="inbox"><ul className="rows">{shown.map((c) => <li key={c.id}><button className="row" aria-expanded={at === c.id} onClick={() => { setOpen(!wide && open === c.id ? '' : c.id); setText(''); setSure(''); }}>{c.mediaId && <img src={`/api/instagram/thumb/${c.mediaId}`} alt="" loading="lazy" onError={(e) => { e.currentTarget.style.visibility = 'hidden'; }} />}<span><strong>{c.text || 'No text'}</strong><small>{c.username ? `@${c.username}` : 'Someone'} on “{c.post || 'a post'}”{c.sort && c.sort !== 'Other' && `, ${c.sort.toLowerCase()}`}</small></span><em>{c.hidden ? 'Hidden' : c.replied ? 'Replied' : ago(Date.parse(c.at.replace('+0000', 'Z')))}</em></button>{!wide && open === c.id && <div className="version">{detail(c)}</div>}</li>)}</ul>
+        {wide && picked && <section className="beside">{picked.mediaId && <a className="about-post" href={`#/instagram/posts/${picked.mediaId}`}><img src={`/api/instagram/thumb/${picked.mediaId}`} alt="" /><span><b>{picked.post || 'A post'}</b><small>{(['views', 'likes', 'comments'] as const).filter((m) => on(picked)?.metrics[m] !== undefined).map((m) => `${num(on(picked)!.metrics[m]!)} ${m}`).join(', ')}</small></span></a>}<blockquote>{picked.text || 'No text'}<small>{picked.username ? `@${picked.username}` : 'Someone'}, {ago(Date.parse(picked.at.replace('+0000', 'Z')))}{picked.likes ? `, ${picked.likes} ${picked.likes === 1 ? 'like' : 'likes'}` : ''}</small></blockquote>{detail(picked)}</section>}</div> : <p className="empty">{list.data?.length ? 'Nothing here. You’re all caught up.' : 'No comments here yet. Get new comments to check your recent posts.'}</p>}</>
       : <Missing>{o.connected ? <>Comments aren’t switched on. Add <code>instagram_manage_comments</code> to the Meta configuration, then <a href="#/profile/settings">connect again</a>.</> : <>Comments show up here once Instagram is connected. <a href="#/profile/settings">See connections</a>. Until then, paste one below.</>}</Missing>}
     <section><h2>Stuck on a reply?</h2><Field label="Paste a comment or message" rows={2} value={paste} onChange={setPaste} hint="Suggestions come from Google’s Gemini. Nothing is posted." />{paste.trim() && <Proposals task="comment" text={paste} button="Suggest replies" useLabel="Copy it" use={(v) => copy(v)} />}</section></>;
 }
@@ -140,16 +142,17 @@ function Mentions({ o }: { o: Overview }) {
 
 interface Thread { person: string; username: string; until: number; messages: { id: string; mine: boolean; text: string; at: number }[] }
 function Messages({ o }: { o: Overview }) {
-  const { data, reload } = useGet<Thread[]>('/api/instagram/messages', () => 30_000), [open, setOpen] = useState(''), [text, setText] = useState(''), [busy, setBusy] = useState(false), t = data?.find((x) => x.person === open), end = useRef<HTMLDivElement>(null);
+  const { data, reload } = useGet<Thread[]>('/api/instagram/messages', () => 30_000), [open, setOpen] = useState(''), [text, setText] = useState(''), [busy, setBusy] = useState(false), wide = useWide(), t = data?.find((x) => x.person === open) ?? (wide ? data?.[0] : undefined), end = useRef<HTMLDivElement>(null);
   useEffect(() => { if (t) end.current?.scrollIntoView({ block: 'nearest' }); }, [t?.person, t?.messages.length]);
-  const send = async () => { setBusy(true); try { await post(`/api/instagram/messages/${open}`, { message: text }); setText(''); toast('Message sent'); await reload(); } catch (e) { fail(e); } setBusy(false); };
+  const send = async () => { setBusy(true); try { await post(`/api/instagram/messages/${t!.person}`, { message: text }); setText(''); toast('Message sent'); await reload(); } catch (e) { fail(e); } setBusy(false); };
   const who = (x: Thread) => (x.username ? `@${x.username}` : 'Someone on Instagram'), limits = 'Until Meta has reviewed the app, it only shares conversations with people who have a role on it. Messages stay on this server and are never sent to the AI.';
   if (!o.can.messages) return <Missing>Instagram hasn’t allowed this app to read messages{o.notes.messages ? `. It said: ${o.notes.messages}` : ''}. The Meta configuration needs <code>instagram_manage_messages</code>, and “Allow access to messages” has to be on in the Instagram app’s settings.</Missing>;
-  if (t) return <section className="thread"><div className="section-head"><h2>{who(t)}</h2><button className="btn small" onClick={() => { setOpen(''); setText(''); }}>All messages</button></div>
+  const talk = t && <section className="thread"><div className="section-head"><h2>{who(t)}</h2>{!wide && <button className="btn small" onClick={() => { setOpen(''); setText(''); }}>All messages</button>}</div>
     <ol className="talk">{t.messages.map((m) => <li key={m.id} className={m.mine ? 'her' : 'agent'}><p>{m.text || 'Something other than text. Open Instagram to see it.'}</p><small>{ago(m.at)}</small></li>)}</ol><div ref={end} />
     {t.until ? <><Field label="Your message" rows={2} value={text} onChange={setText} /><Saved use={setText} text={text} /><button className="btn solid" disabled={!text.trim() || busy} onClick={send}>Send on Instagram</button><p className="hint">You can answer from here until {new Date(t.until).toLocaleString('en-IN', { weekday: 'long', hour: 'numeric', minute: '2-digit' })}. After that Instagram only allows it in its own app.</p></> : <Missing>It’s been more than 24 hours since their last message, so Instagram only allows a reply in its own app.</Missing>}</section>;
+  if (t && !wide) return talk;
   return <>{o.notes.messages && <Missing>Instagram wouldn’t share your conversations. It said: {o.notes.messages}</Missing>}
-    {data?.length ? <ul className="rows">{data.map((x) => { const last = x.messages.at(-1)!; return <li key={x.person}><button className="row" onClick={() => setOpen(x.person)}><span><strong>{who(x)}</strong><small className="clip">{last.mine && 'You: '}{last.text || 'Something other than text'}</small></span><em>{ago(last.at)}{!last.mine && <small>Waiting for you</small>}</em></button></li>; })}</ul> : data && !o.notes.messages && <p className="empty">No conversations yet.</p>}
+    {data?.length ? <div className="inbox"><ul className="rows">{data.map((x) => { const last = x.messages.at(-1)!; return <li key={x.person}><button className="row" aria-current={wide && x.person === t?.person ? 'true' : undefined} onClick={() => { setOpen(x.person); setText(''); }}><i className="face" aria-hidden="true">{(x.username || '?')[0].toUpperCase()}</i><span><strong>{who(x)}</strong><small className="clip">{last.mine && 'You: '}{last.text || 'Something other than text'}</small></span><em>{ago(last.at)}{!last.mine && <small>Waiting for you</small>}</em></button></li>; })}</ul>{talk}</div> : data && !o.notes.messages && <p className="empty">No conversations yet.</p>}
     <p className="hint">{limits}</p></>;
 }
 /** Her own ready answers, one press from any reply box. */

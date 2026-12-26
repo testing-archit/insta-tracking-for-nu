@@ -230,3 +230,6 @@ export function useDrag(onDrop: (id: string, target: string) => void) {
   }, []);
   return box;
 }
+
+/** True on a wide window, where lists and details sit side by side. */
+export function useWide(min = 1000) { const q = `(min-width: ${min}px)`, [on, set] = useState(() => matchMedia(q).matches); useEffect(() => { const m = matchMedia(q), f = () => set(m.matches); m.addEventListener('change', f); return () => m.removeEventListener('change', f); }, [q]); return on; }

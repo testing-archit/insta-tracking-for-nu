@@ -403,6 +403,45 @@ test('account numbers show what Instagram sent and nothing it did not', async ()
     o = (await call('GET', '/api/instagram/overview')).json; assert.deepEqual([o.stats.audience, o.stats.gained], [{}, []]); assert.equal(calls.some((c) => /demographics|follows_and|online/.test(c.query.get('metric') ?? '')), false);
   } finally { stub.removeAllListeners('request'); stub.on('request', old); }
 });
+test('daily numbers, who watches, active hours and stories are kept as Instagram sent them', async () => {
+  await online(ALL); mods.db.run('DELETE FROM ig_daily'); mods.db.run('DELETE FROM ig_stories'); calls.length = 0;
+  const old = stub.listeners('request')[0] as any, cut = (name: string, rows: [string[], number][]) => ({ data: [{ name, total_value: { breakdowns: [{ results: rows.map(([dimension_values, value]) => ({ dimension_values, value })) }] } }] });
+  stub.removeAllListeners('request'); stub.on('request', (req, res) => { const u = new URL(req.url!, 'http://x'), at = u.pathname.replace('/v27.0', ''), q = u.searchParams, m = q.get('metric') ?? '', by = q.get('breakdown');
+    const say = (o: unknown, code = 200) => { res.writeHead(code, { 'Content-Type': 'application/json' }); res.end(JSON.stringify(o)); }, no = () => say({ error: { message: 'metric not supported', code: 100 } }, 400);
+    if (at === '/77/stories') return say({ data: [{ id: '8001', media_type: 'VIDEO', permalink: 'https://www.instagram.com/stories/x/', timestamp: new Date(Date.now() - 36e5).toISOString().replace(/\.\d+Z/, '+0000') }] });
+    if (at === '/8001/insights') return m === 'navigation' ? say(cut(m, [[['TAP_EXIT'], 3]])) : say({ data: [{ name: 'views', values: [{ value: 21 }] }] });
+    if (at !== '/77/insights') return old(req, res);
+    calls.push({ method: 'GET', path: at, query: q, body: new URLSearchParams(), auth: '' });
+    if (m === 'online_followers') return say({ data: [{ values: [3, 2, 1].map((d) => ({ value: Object.fromEntries(Array.from({ length: 24 }, (_, h) => [h, h === 6 ? 500 : 100])), end_time: new Date(Math.floor(Date.now() / 864e5 - d) * 864e5 + 8 * 36e5).toISOString().replace('.000Z', '+0000') })) }] });
+    if (by === 'follow_type') return m === 'follows_and_unfollows' ? say(cut(m, [[['FOLLOWER'], 12], [['NON_FOLLOWER'], 5]])) : say(cut(m, [[['FOLLOWER'], 30], [['NON_FOLLOWER'], 70]]));
+    if (by === 'media_product_type') return m === 'views' ? say(cut(m, [[['REEL'], 80], [['STORY'], 20]])) : no();
+    if (by === 'age,gender') return say(cut(m, [[['18-24', 'F'], 40]]));
+    if (by || q.get('metric_type') === 'time_series') return no();
+    return m.split(',').includes('replies') ? no() : say({ data: m.split(',').map((name) => ({ name, total_value: { value: name === 'views' ? 9 : 1 } })) }); });
+  try {
+    for (const j of ['ig-account', 'ig-days', 'ig-watch']) mods.jobs.enqueue(j, 'instagram');
+    await until(async () => { const x = (await call('GET', '/api/instagram/overview')).json; return x.daily.length === 90 && x.stats?.online && x.stories.length; });
+    await until(() => mods.jobs.latest('ig-days', 'instagram').status === 'done');
+    const o = (await call('GET', '/api/instagram/overview')).json, last = o.daily.at(-1);
+    assert.deepEqual([last.views, last.likes, 'replies' in last, 'reach' in last], [9, 1, false, false], 'a number Instagram refused is left out, and the rest still arrive');
+    assert.equal(new Set(o.daily.map((d: any) => d.day)).size, 90);
+    assert.deepEqual(o.stats.by.viewsWho, [{ name: 'NON_FOLLOWER', value: 70 }, { name: 'FOLLOWER', value: 30 }]); assert.deepEqual(o.stats.by.actsFormat, []);
+    assert.deepEqual(o.stats.moved, { followed: 12, left: 5 }); assert.deepEqual(o.stats.people, [{ age: '18-24', gender: 'F', value: 40 }]); assert.deepEqual(o.stats.engaged, {});
+    assert.equal(o.stats.online.days, 3); assert.equal(o.stats.online.hours.filter((x: number) => x === 500).length, 1); assert.equal(o.stats.online.hours.indexOf(500), 19, 'hour 6 of a California day is 7:30 in the evening in India');
+    assert.deepEqual([o.stories[0].id, o.stories[0].live, o.stories[0].metrics.views, o.stories[0].metrics.tap_exit], ['8001', true, 21, 3]);
+  } finally { stub.removeAllListeners('request'); stub.on('request', old); mods.db.run('DELETE FROM ig_stories'); }
+});
+test('exchange rates come from a live service, then a second one, then the last good answer', async () => {
+  const money = await import('../server/money.ts'), real = globalThis.fetch, asked: string[] = []; let up = [true, true];
+  const units = { USD: 1, INR: 90, EUR: 0.9, GBP: 0.75, AED: 3.6725, SGD: 1.3, AUD: 1.5, CAD: 1.4 };
+  globalThis.fetch = (async (u: any, o: any) => { const h = new URL(String(u)).hostname; if (!/er-api|frankfurter/.test(h)) return real(u, o); asked.push(h); if (!up[/er-api/.test(h) ? 0 : 1]) throw new Error('down'); return new Response(JSON.stringify(/er-api/.test(h) ? { time_last_update_unix: 1798243200, rates: units } : { date: '2026-12-24', rates: { ...units, INR: 91 } })); }) as any;
+  try {
+    await money.freshRates(true); let r = money.rates()!; assert.equal(r.inr.USD, 90); assert.equal(Math.round(r.inr.GBP), 120); assert.match(r.source, /er-api/);
+    up = [false, true]; await money.freshRates(true); r = money.rates()!; assert.equal(r.inr.USD, 91); assert.match(r.source, /frankfurter/); assert.equal(r.date, '2026-12-24');
+    up = [false, false]; await money.freshRates(true); assert.equal(money.rates()!.inr.USD, 91, 'an outage keeps the old rate');
+    assert.equal((await call('GET', '/api/usage')).json.rates.inr.USD, 91); assert.ok(asked.length >= 5);
+  } finally { globalThis.fetch = real; }
+});
 test('a reel posted on Instagram comes in by itself', async () => {
   await online(ALL); const { check } = await import('../server/social.ts');
   assert.deepEqual((await call('GET', '/api/instagram/posts')).json.map((m: any) => [m.id, m.type, m.isNew]), [['900', 'Reel', false]], 'posts from before connecting are not called new');

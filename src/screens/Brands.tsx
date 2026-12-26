@@ -1,5 +1,7 @@
 import { useState } from 'react';
 import { amount, DEAL_STAGES } from '../../shared/constants';
+import { Offer, useOverview } from './Pulse';
+import { useResults } from './Insights';
 import { Head, useApp } from '../App';
 import { askAi } from '../api';
 import { create, fromIso, iso, newId, remove, rupees, save, today, useAll, useItem, when, type Deal, type Invoice } from '../store';
@@ -14,7 +16,7 @@ const money = (d: Deal) => (d.pay === 'Barter' ? [] : d.payments.length ? d.paym
 
 export function Brands({ route }: { route: string[] }) { const Page = { money: MoneyBook, rates: Rates, contracts: Contracts, reports: Reports }[route[1]]; if (Page) return <Page tabs={tabs(route[1])} />; if (route[1] === 'report') return <ReportPage id={route[2]} />; return route[1] === 'invoice' ? <InvoicePage id={route[2]} /> : route[1] === 'invoices' ? <Invoices /> : <Deals />; }
 function Deals() {
-  const { edit, make } = useApp(), deals = useAll('deal'), [msg, setMsg] = useState(''), [busy, setBusy] = useState(false), [got, setGot] = useState<{ reply: string; watch: string[]; brand: string } | null>(null), now = today();
+  const { edit, make } = useApp(), deals = useAll('deal'), [msg, setMsg] = useState(''), [busy, setBusy] = useState(false), [got, setGot] = useState<{ reply: string; watch: string[]; brand: string } | null>(null), now = today(), ig = useOverview().data, results = useResults();
   const real = deals.some((d) => !d.sample) ? deals.filter((d) => !d.sample) : deals, live = real.filter((d) => ['Agreed', 'Delivered', 'Paid'].includes(d.stage)).flatMap(money);
   const owed = live.filter((m) => !m.paidOn).reduce((n, m) => n + m.n, 0), late = live.filter((m) => !m.paidOn && m.due && m.due < now).reduce((n, m) => n + m.n, 0), earned = live.filter((m) => m.paidOn >= yearStart()).reduce((n, m) => n + m.n, 0);
   const first = fromIso(`${now.slice(0, 7)}-01`), months = Array.from({ length: 6 }, (_, i) => iso(new Date(first.getFullYear(), first.getMonth() - 3 + i, 1)).slice(0, 7)).map((k) => { const paid = live.filter((m) => m.paidOn.startsWith(k)).reduce((n, m) => n + m.n, 0), due = live.filter((m) => !m.paidOn && m.due.startsWith(k)).reduce((n, m) => n + m.n, 0), name = fromIso(`${k}-01`).toLocaleDateString('en-IN', { month: 'short' }); return { key: k, label: name, value: paid + due, soft: !paid && due > 0, tip: `${name}: ${rupees(paid)} paid, ${rupees(due)} due` }; });
@@ -27,9 +29,11 @@ function Deals() {
     <>
       <Head action={<button className="btn solid" onClick={() => make('deal')}>New deal</button>}>Deals, deliverables and payments.</Head>{tabs('deals')}
       <Stats items={[{ name: 'Owed to you', value: rupees(owed) }, { name: 'Late', value: rupees(late) }, { name: 'Paid since April', value: rupees(earned) }]} />
+      {ig?.connected && <div className="bento"><Offer o={ig} posts={results.posts} onCopy={(t) => copy(t, 'Copied')} /></div>}
+      <ol className="stages" aria-label="Deals by stage">{DEAL_STAGES.map((x) => { const ds = real.filter((d) => d.stage === x), worth = ds.reduce((n, d) => n + (d.pay === 'Money' ? amount(d.fee) : 0), 0); return <li key={x} className={ds.length ? 'has' : ''}><span>{x}</span><b>{ds.length}</b><small>{worth ? rupees(worth) : ''}</small></li>; })}</ol>
       <div className="cols"><div>
       {DEAL_STAGES.map((stage) => { const ds = deals.filter((d) => d.stage === stage).sort((a, b) => (a.due || '9').localeCompare(b.due || '9')); return ds.length > 0 && <section key={stage}><h2>{stage}</h2><ul className="rows">{ds.map((d) => { const next = [...d.deliverables.filter((x) => !x.done && x.due).map((x) => x.due), ...(d.deliverables.length || ['Delivered', 'Paid'].includes(stage) ? [] : [d.due]), ...money(d).filter((m) => !m.paidOn && ['Agreed', 'Delivered'].includes(stage)).map((m) => m.due)].filter(Boolean).sort()[0]; return <li key={d.id}><button className="row" onClick={() => edit('deal', d.id)}><span><strong>{d.brand || 'Unnamed brand'}{d.sample && <Sample />}</strong><small>{d.deliverables.length ? `${d.deliverables.filter((x) => x.done).length} of ${d.deliverables.length} done` : d.asks.split('\n').filter(Boolean).join(', ') || 'No details yet'}</small></span><em className={next && next < now ? 'late' : ''}>{d.pay === 'Barter' ? 'Barter' : d.fee ? rupees(amount(d.fee)) : 'No fee yet'}{next && <small>next {when(next)}</small>}</em></button></li>; })}</ul></section>; })}
-      {!deals.length && <p className="empty">No deals yet. Add one, or paste a brand’s message below.</p>}
+      {!deals.length && <section><h2>No deals yet</h2><p className="empty">Add one, or paste a brand’s message and it fills in the deal for you.</p><button className="btn" onClick={() => make('deal')}>Add a deal</button></section>}
       </div><div>
       {months.some((m) => m.value > 0) && <section><h2>Payments by month</h2><Columns items={months} format={rupees} /><p className="hint">Grey months are still to be paid.</p></section>}
       <section><h2>Got a message from a brand?</h2><Field label="Paste it here" value={msg} onChange={setMsg} rows={4} hint="It fills in the deal, points out anything odd and drafts a reply. The text goes to Google’s Gemini, so leave out bank details." /><button className="btn" disabled={busy || msg.trim().length < 15} onClick={read}>{busy ? 'Reading…' : 'Turn it into a deal'}</button>
