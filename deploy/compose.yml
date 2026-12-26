@@ -1,0 +1,25 @@
+# What runs on the server, in /srv/avni next to .env and seed.json. The image comes from .github/workflows/ci-cd.yml.
+name: avni
+services:
+  avni:
+    image: ghcr.io/testing-archit/insta-tracking-for-nu-3:${TAG:-latest}
+    init: true
+    restart: unless-stopped
+    mem_limit: 700m      # the app needs about 100 MB; the rest is for ffmpeg while it renders
+    cpus: 1.2            # leaves room for whatever else runs on the machine
+    stop_grace_period: 20s
+    ports: ["127.0.0.1:4170:4170"]
+    env_file: .env
+    environment: { DATA_DIR: /data, HOST: 0.0.0.0, PORT: "4170" }
+    volumes:
+      - avni-data:/data
+      - ./seed.json:/app/seed.json:ro   # private, so it isn't in the image
+    networks:
+      default: {}
+      mp098: { aliases: [avni] }        # the shared Caddy reaches it as avni:4170
+    labels: ["com.centurylinklabs.watchtower.enable=true"]   # the machine's Watchtower pulls new images
+    logging: { driver: json-file, options: { max-size: 10m, max-file: "3" } }
+volumes:
+  avni-data:
+networks:
+  mp098: { external: true, name: mp098_default }

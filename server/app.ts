@@ -69,7 +69,7 @@ const review = (id: string) => {
 
 const routes: Route[] = [
   ['GET', /^\/api\/me$/, ({ req }) => ({ signedIn: signedIn(req), ready: !!getSetting('passcode') }), 'open'],
-  ['GET', /^\/api\/health$/, () => { one('SELECT 1'); return { ok: true }; }, 'open'],
+  ['GET', /^\/api\/health$/, () => { one('SELECT 1'); return { ok: true, build: process.env.BUILD || 'local' }; }, 'open'],
   ['POST', /^\/api\/setup$/, ({ req, res, body }) => {
     const next = newPass(body.passcode), want = getSetting('invite');
     guard(req, () => !!want && typeof body.invite === 'string' && sha(body.invite) === want, 'This link has already been used. Sign in with your passcode.');
