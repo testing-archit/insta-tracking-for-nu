@@ -49,7 +49,7 @@ const routes: Route[] = [
   // The one picture shown before signing in: her Instagram profile photo, which is public there too.
   ['GET', /^\/api\/photo$/, ({ req, res }) => files.serve(req, res, FACE, 'image/jpeg'), 'open'],
   ['GET', /^\/api\/icon\/(64|180|192|512)\.png$/, async ({ req, res, p }) => files.serve(req, res, await icon(Number(p[0])), 'image/png'), 'open'],
-  ['GET', /^\/api\/health$/, () => { one('SELECT 1'); return { ok: true }; }, 'open'],
+  ['GET', /^\/api\/health$/, () => { one('SELECT 1'); return { ok: true, build: process.env.BUILD || 'local' }; }, 'open'],
   ['POST', /^\/api\/login$/, ({ req, res, body }) => people.login(req, res, body), 'open'],
   ['POST', /^\/api\/invite$/, ({ req, body }) => people.readLink(req, body), 'open'],
   ['POST', /^\/api\/join$/, ({ req, res, body }) => people.join(req, res, body), 'open'],
