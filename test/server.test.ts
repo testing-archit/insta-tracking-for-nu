@@ -85,7 +85,7 @@ after(() => { mods.jobs.stop(); mods.app.server.close(); mods.app.server.closeAl
 test('nothing private is readable without signing in', async () => {
   const keep = cookie; cookie = '';
   for (const [m, u] of [['POST', '/api/sync'], ['GET', '/api/files'], ['GET', `/api/files/${video.id}/original`], ['GET', '/api/export'], ['GET', '/api/results'], ['POST', '/api/ai/hooks'], ['POST', '/api/erase'], ['GET', '/api/instagram']] as const) assert.equal((await call(m, u, m === 'POST' ? {} : undefined)).status, 401, u);
-  assert.equal((await call('GET', '/api/kit')).status, 404); assert.equal((await call('GET', '/api/photo')).status, 404); assert.equal((await call('GET', '/api/instagram/picture')).status, 401);
+  assert.equal((await call('GET', '/api/kit')).status, 404); assert.equal((await call('GET', '/api/photo')).status, 404); assert.equal((await call('GET', '/api/instagram/picture')).status, 401); assert.equal((await call('GET', '/api/icon/64.png')).headers.get('content-type'), 'image/png'); assert.equal((await call('GET', '/api/icon/9999.png')).status, 404);
   assert.equal((await call('GET', '/m/x/post.mp4/9999999999999/bad.mp4')).status, 404);
   cookie = keep;
 });
