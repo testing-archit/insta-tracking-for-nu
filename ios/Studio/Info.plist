@@ -1,0 +1,28 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+<plist version="1.0"><dict>
+	<key>CFBundleDisplayName</key><string>Studio</string>
+	<key>StudioURL</key><string>https://avni.architgupta.tech</string>
+	<!-- WebKit only runs the site's offline worker for addresses listed here. localhost is for the simulator. -->
+	<key>WKAppBoundDomains</key><array><string>architgupta.tech</string><string>localhost</string></array>
+	<key>NSAppTransportSecurity</key><dict><key>NSAllowsLocalNetworking</key><true/></dict>
+	<key>NSMicrophoneUsageDescription</key><string>For voice notes, takes and checking your pitch while you practise.</string>
+	<key>NSCameraUsageDescription</key><string>To film or photograph something straight into a project.</string>
+	<key>NSPhotoLibraryAddUsageDescription</key><string>To save finished videos, covers and slides to Photos.</string>
+	<key>NSFaceIDUsageDescription</key><string>To keep your studio private if someone else has your phone.</string>
+	<key>UILaunchScreen</key><dict><key>UIColorName</key><string>Night</string><key>UIImageName</key><string>Mark</string></dict>
+	<key>UISupportedInterfaceOrientations</key><array><string>UIInterfaceOrientationPortrait</string></array>
+	<key>UIUserInterfaceStyle</key><string>Light</string>
+	<key>UIApplicationSceneManifest</key><dict>
+		<key>UIApplicationSupportsMultipleScenes</key><false/>
+		<key>UISceneConfigurations</key><dict><key>UIWindowSceneSessionRoleApplication</key><array><dict>
+			<key>UISceneConfigurationName</key><string>Main</string>
+			<key>UISceneDelegateClassName</key><string>$(PRODUCT_MODULE_NAME).SceneDelegate</string>
+		</dict></array></dict>
+	</dict>
+	<key>UIApplicationShortcutItems</key><array>
+		<dict><key>UIApplicationShortcutItemType</key><string>calendar</string><key>UIApplicationShortcutItemTitle</key><string>Calendar</string><key>UIApplicationShortcutItemIconSymbolName</key><string>calendar</string></dict>
+		<dict><key>UIApplicationShortcutItemType</key><string>music</string><key>UIApplicationShortcutItemTitle</key><string>Music</string><key>UIApplicationShortcutItemIconSymbolName</key><string>music.note</string></dict>
+		<dict><key>UIApplicationShortcutItemType</key><string>agents</string><key>UIApplicationShortcutItemTitle</key><string>Agents</string><key>UIApplicationShortcutItemIconSymbolName</key><string>bubble.left.and.text.bubble.right</string></dict>
+	</array>
+</dict></plist>

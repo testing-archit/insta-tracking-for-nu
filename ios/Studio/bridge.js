@@ -1,0 +1,49 @@
+// Runs before the page. Hides the web tab bar, tells the app what is on screen, and hands over what a web view can't do itself.
+(() => {
+  const say = (m) => window.webkit.messageHandlers.studio.postMessage(m);
+  const style = document.createElement('style');
+  style.textContent = `
+    :root { --bar: env(safe-area-inset-bottom) !important; }
+    .tabbar { display: none !important; }
+    button, nav a, .tabs { -webkit-user-select: none; user-select: none; -webkit-touch-callout: none; -webkit-tap-highlight-color: transparent; }`;
+  document.documentElement.append(style);
+
+  let last = '', timer;
+  const look = () => {
+    timer = undefined;
+    const open = [...document.querySelectorAll('dialog[open]')].pop(), door = !!document.querySelector('.door');
+    const now = {
+      route: location.hash.replace(/^#\/?/, ''), door, invited: door && /^#invite=/.test(location.hash), app: !!document.querySelector('.app'),
+      modal: !!open, dark: !!open?.classList.contains('prompter'), playing: !!document.querySelector('.sidebar i'),
+      waiting: parseInt(document.querySelector('.sidebar .count')?.textContent ?? '0', 10) || 0,
+    };
+    if (!now.door && !now.app) return;
+    const text = JSON.stringify(now);
+    if (text !== last) { last = text; say(now); }
+  };
+  const soon = () => { timer ??= setTimeout(look, 30); };
+  new MutationObserver(soon).observe(document, { childList: true, subtree: true, attributes: true, attributeFilter: ['open', 'class'] });
+  addEventListener('hashchange', soon);
+
+  window.print = () => say({ print: document.title });
+
+  // Sound plays with the ring switch off, and the microphone still gets its own mode while it is in use.
+  const audio = navigator.audioSession, media = navigator.mediaDevices;
+  if (audio) audio.type = 'playback';
+  if (audio && media?.getUserMedia) {
+    const ask = media.getUserMedia.bind(media), live = new Set();
+    media.getUserMedia = async (want) => {
+      audio.type = 'play-and-record';
+      try {
+        const stream = await ask(want);
+        for (const t of stream.getTracks()) {
+          live.add(t);
+          const stop = t.stop.bind(t), over = () => { live.delete(t); if (!live.size) audio.type = 'playback'; };
+          t.stop = () => { stop(); over(); };
+          t.addEventListener('ended', over);
+        }
+        return stream;
+      } catch (e) { if (!live.size) audio.type = 'playback'; throw e; }
+    };
+  }
+})();
