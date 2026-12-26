@@ -530,10 +530,13 @@ test('mentions and messages follow Instagram’s rules', async () => {
   await online(ALL); const now = Date.now(), iso = (h: number) => new Date(now - h * 36e5).toISOString().replace(/\.\d+Z/, '+0000');
   ig.say['GET /77/tags'] = [{ data: [{ id: '700', caption: 'With Avni', username: 'cafe', permalink: 'https://www.instagram.com/p/x/', timestamp: iso(5) }] }];
   ig.say['GET /77/conversations'] = [{ data: [{ id: 'c-new', updated_time: iso(1) }, { id: 'c-old', updated_time: iso(60) }] }];
-  const chat = (who: string, h: number) => [{ messages: { data: [{ id: `m-${who}`, created_time: iso(h), from: { id: who, username: who }, to: { data: [{ id: '77', username: 'damnitavni' }] }, message: 'Hello' }] } }] as [object];
+  const from = (who: string) => ({ from: { id: who, username: who }, to: { data: [{ id: '77', username: 'damnitavni' }] } });
+  const other = [{ story: { reply_to: { id: '1', link: '' } }, message: 'So good' }, { story: { mention: { id: '2', link: '' } } }, { attachments: { data: [{ image_data: { url: 'https://x' } }] } }, { is_unsupported: true, reactions: { data: [{ reaction: '😍', users: [] }] } }].map((x, i) => ({ id: `k${i}`, created_time: iso(70 - i), message: '', ...from('p2'), ...x }));
+  const chat = (who: string, h: number) => [{ messages: { data: [...(who === 'p2' ? other : []), { id: `m-${who}`, created_time: iso(h), from: { id: who, username: who }, to: { data: [{ id: '77', username: 'damnitavni' }] }, message: 'Hello' }] } }] as [object];
   ig.say['GET /c-new'] = chat('p1', 1); ig.say['GET /c-old'] = chat('p2', 60); ig.say['POST /77/messages'] = [{ message_id: 'm-out' }];
   assert.equal((await call('POST', '/api/instagram/refresh', {})).status, 200); await until(async () => (await call('GET', '/api/instagram/messages')).json.length === 2 && (await call('GET', '/api/instagram/mentions')).json.length === 1);
   const [a, b] = (await call('GET', '/api/instagram/messages')).json; assert.deepEqual([a.username, a.until > now, b.username, b.until], ['p1', true, 'p2', 0]);
+  assert.deepEqual(b.messages.map((m: any) => [m.kind, m.text, m.reaction]), [['story', 'So good', ''], ['mention', '', ''], ['photo', '', ''], ['hidden', '', '😍'], ['', 'Hello', '']], 'what is not text says what it is, as far as Instagram tells');
   assert.equal(calls.some((c) => c.method === 'POST' && c.path === '/77/messages'), false);
   assert.equal((await call('POST', '/api/instagram/messages/p2', { message: 'Hi' })).status, 409, 'after 24 hours only the Instagram app may');
   assert.equal((await call('POST', '/api/instagram/messages/p1', { message: 'Hi' })).status, 200);

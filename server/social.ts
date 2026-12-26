@@ -145,14 +145,24 @@ export async function replyToMention(id: string, raw: unknown) {
 }
 
 // Messages. They stay on this server and are never sent to the AI.
-const saveMessage = (id: string, person: string, mine: boolean, text: string, when: number) => run('INSERT INTO ig_messages VALUES (?, ?, ?, ?, ?) ON CONFLICT(id) DO UPDATE SET text = excluded.text', id, person, mine ? 1 : 0, text, when);
+const saveMessage = (id: string, person: string, mine: boolean, text: string, when: number, kind = '', reaction = '') => run('INSERT INTO ig_messages (id, person, mine, text, at, kind, reaction) VALUES (?, ?, ?, ?, ?, ?, ?) ON CONFLICT(id) DO UPDATE SET text = excluded.text, kind = excluded.kind, reaction = excluded.reaction', id, person, mine ? 1 : 0, text, when, kind, reaction);
+/** Instagram names only some of what isn't text. Shared posts and reels usually arrive as "unsupported", with nothing else said. */
+function kindOf(m: any): string {
+  if (m.story?.mention) return 'mention';
+  if (m.story?.reply_to) return 'story';
+  const a = m.attachments?.data?.[0];
+  if (a) return a.image_data ? 'photo' : a.video_data ? 'video' : 'file';
+  if (m.shares?.data?.length) return 'share';
+  return m.message ? '' : 'hidden';
+}
+const HOOK_KINDS: Record<string, string> = { image: 'photo', video: 'video', audio: 'audio', file: 'file', share: 'share', reel: 'share', ig_reel: 'share', story_mention: 'mention' };
 async function messages() {
   for (const c of (await api(`${me()}/conversations`, { platform: 'instagram', fields: 'id,updated_time', limit: '20' })).data ?? []) {
     if (one('SELECT 1 FROM ig_threads WHERE conversation = ? AND updated = ?', c.id, String(c.updated_time))) continue;
-    const list: any[] = (await api(c.id, { fields: 'messages.limit(20){id,created_time,from,to,message}' })).messages?.data ?? [], mine = (m: any) => m.from?.id === me() || m.from?.username === account()!.username;
+    const list: any[] = (await api(c.id, { fields: 'messages.limit(20){id,created_time,from,to,message,attachments,shares,story,reactions,is_unsupported}' })).messages?.data ?? [], mine = (m: any) => m.from?.id === me() || m.from?.username === account()!.username;
     const other = list.map((m) => (mine(m) ? m.to?.data?.[0] : m.from)).find((x) => x?.id);
     if (!other) continue;
-    for (const m of list) saveMessage(m.id, other.id, mine(m), m.message ?? '', at(m.created_time));
+    for (const m of list) saveMessage(m.id, other.id, mine(m), m.message ?? '', at(m.created_time), kindOf(m), (m.reactions?.data ?? []).map((r: any) => r.reaction ?? '').join(''));
     run('INSERT INTO ig_threads VALUES (?, ?, ?, ?) ON CONFLICT(person) DO UPDATE SET username = excluded.username, conversation = excluded.conversation, updated = excluded.updated', other.id, other.username ?? '', c.id, String(c.updated_time));
   }
   note('messages', '');
@@ -183,7 +193,7 @@ export function hook(raw: Buffer, signature: string): boolean {
       const x = m.message, mine = !!x?.is_echo || m.sender?.id === me(), person = String((mine ? m.recipient?.id : m.sender?.id) ?? '');
       if (!x?.mid || !person) continue;
       if (x.is_deleted) { run('DELETE FROM ig_messages WHERE id = ?', x.mid); continue; }
-      saveMessage(x.mid, person, mine, x.text ?? '', at(m.timestamp));
+      saveMessage(x.mid, person, mine, x.text ?? '', at(m.timestamp), x.reply_to?.story ? 'story' : x.attachments?.length ? HOOK_KINDS[x.attachments[0].type] ?? 'hidden' : x.text ? '' : 'hidden');
       run('INSERT INTO ig_threads (person) VALUES (?) ON CONFLICT(person) DO NOTHING', person);
     }
   }
@@ -239,4 +249,4 @@ export function overview() {
     profile: a && { picture: fs.existsSync(path.join(DATA, 'ig', 'profile.jpg')), name: a.name ?? '', bio: a.bio ?? '', website: a.website ?? '', followers: a.followers, following: a.following ?? null, posts: a.posts ?? null } };
 }
 export const mentions = () => all('SELECT * FROM ig_mentions ORDER BY at DESC LIMIT 200').map((r) => { const m = JSON.parse(r.data); return { id: r.id, kind: r.kind, username: m.username ?? '', text: m.caption ?? '', url: m.permalink ?? '', at: r.at, replied: !!r.replied }; });
-export const threads = () => all('SELECT * FROM ig_threads').map((t) => { const list = all('SELECT id, mine, text, at FROM ig_messages WHERE person = ? ORDER BY at DESC LIMIT 60', t.person).reverse().map((m) => ({ ...m, mine: !!m.mine })), until = lastIn(t.person) + DAY; return { person: t.person, username: t.username, messages: list, until: until > Date.now() ? until : 0 }; }).filter((t) => t.messages.length).sort((a, b) => Number(b.messages.at(-1)!.at) - Number(a.messages.at(-1)!.at));
+export const threads = () => all('SELECT * FROM ig_threads').map((t) => { const list = all('SELECT id, mine, text, at, kind, reaction FROM ig_messages WHERE person = ? ORDER BY at DESC LIMIT 60', t.person).reverse().map((m) => ({ ...m, mine: !!m.mine })), until = lastIn(t.person) + DAY; return { person: t.person, username: t.username, messages: list, until: until > Date.now() ? until : 0 }; }).filter((t) => t.messages.length).sort((a, b) => Number(b.messages.at(-1)!.at) - Number(a.messages.at(-1)!.at));

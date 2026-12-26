@@ -11,6 +11,7 @@ import { copy, Field, Proposals, Select, Sheet, Switch, Tabs, toast, undoable, u
 import { useReport } from './Agents';
 import { finish } from './Create';
 import { TagSheet, useResults } from './Insights';
+import { Messages } from './Messages';
 import { Ages, Formats, Funnel, Hero, Hold, Latest, Library, Moved, Online, Places, Season, Small, Stories, useOverview, Watchers, Weekdays, type Overview } from './Pulse';
 
 const num = (n: number) => (Math.round(n * 10) / 10).toLocaleString('en-IN'), NONE = 'Not available';
@@ -28,7 +29,7 @@ export function Instagram({ route }: { route: string[] }) {
       {s?.problem && <p className="error" role="alert">{s.problem} <a href="#/profile/settings">Open settings</a></p>}
       {s?.resting && <p className="lead">Instagram has asked the app to slow down, so checks are paused for up to an hour.</p>}
       {s && !s.connected && !['comments', 'questions'].includes(at) && <NotConnected />}
-      {s?.connected && (at === 'overview' ? <Home o={s} /> : at === 'posts' ? <Posts o={s} first={route[2]} /> : at === 'mentions' ? <Mentions o={s} /> : at === 'messages' ? <Messages o={s} /> : at === 'people' ? <Regulars /> : null)}
+      {s?.connected && (at === 'overview' ? <Home o={s} /> : at === 'posts' ? <Posts o={s} first={route[2]} /> : at === 'mentions' ? <Mentions o={s} /> : at === 'messages' ? <Messages o={s} open={route[2]} /> : at === 'people' ? <Regulars /> : null)}
       {s && at === 'questions' && <Questions />}
       {s && at === 'comments' && <Comments o={s} />}
     </>
@@ -141,23 +142,8 @@ function Mentions({ o }: { o: Overview }) {
     <p className="hint">{o.hook ? 'Tags are looked up every hour. @mentions arrive when Instagram sends a notification.' : 'This shows posts you’re tagged in. @mentions in captions and comments only reach the app through Instagram’s notifications, which aren’t set up yet.'} Mentions in stories aren’t shared with apps.</p></>;
 }
 
-interface Thread { person: string; username: string; until: number; messages: { id: string; mine: boolean; text: string; at: number }[] }
-function Messages({ o }: { o: Overview }) {
-  const { data, reload } = useGet<Thread[]>('/api/instagram/messages', () => 30_000), [open, setOpen] = useState(''), [text, setText] = useState(''), [busy, setBusy] = useState(false), wide = useWide(), t = data?.find((x) => x.person === open) ?? (wide ? data?.[0] : undefined), end = useRef<HTMLDivElement>(null);
-  useEffect(() => { if (t) end.current?.scrollIntoView({ block: 'nearest' }); }, [t?.person, t?.messages.length]);
-  const send = async () => { setBusy(true); try { await post(`/api/instagram/messages/${t!.person}`, { message: text }); setText(''); toast('Message sent'); await reload(); } catch (e) { fail(e); } setBusy(false); };
-  const who = (x: Thread) => (x.username ? `@${x.username}` : 'Someone on Instagram'), limits = 'Until Meta has reviewed the app, it only shares conversations with people who have a role on it. Messages stay on this server and are never sent to the AI.';
-  if (!o.can.messages) return <Missing>Instagram hasn’t allowed this app to read messages{o.notes.messages ? `. It said: ${o.notes.messages}` : ''}. The Meta configuration needs <code>instagram_manage_messages</code>, and “Allow access to messages” has to be on in the Instagram app’s settings.</Missing>;
-  const talk = t && <section className="thread"><div className="section-head"><h2>{who(t)}</h2>{!wide && <button className="btn small" onClick={() => { setOpen(''); setText(''); }}>All messages</button>}</div>
-    <ol className="talk">{t.messages.map((m) => <li key={m.id} className={m.mine ? 'her' : 'agent'}><p>{m.text || 'Something other than text. Open Instagram to see it.'}</p><small>{ago(m.at)}</small></li>)}</ol><div ref={end} />
-    {t.until ? <><Field label="Your message" rows={2} value={text} onChange={setText} /><Saved use={setText} text={text} /><button className="btn solid" disabled={!text.trim() || busy} onClick={send}>Send on Instagram</button><p className="hint">You can answer from here until {new Date(t.until).toLocaleString('en-IN', { weekday: 'long', hour: 'numeric', minute: '2-digit' })}. After that Instagram only allows it in its own app.</p></> : <Missing>It’s been more than 24 hours since their last message, so Instagram only allows a reply in its own app.</Missing>}</section>;
-  if (t && !wide) return talk;
-  return <>{o.notes.messages && <Missing>Instagram wouldn’t share your conversations. It said: {o.notes.messages}</Missing>}
-    {data?.length ? <div className="inbox"><ul className="rows">{data.map((x) => { const last = x.messages.at(-1)!; return <li key={x.person}><button className="row" aria-current={wide && x.person === t?.person ? 'true' : undefined} onClick={() => { setOpen(x.person); setText(''); }}><i className="face" aria-hidden="true">{(x.username || '?')[0].toUpperCase()}</i><span><strong>{who(x)}</strong><small className="clip">{last.mine && 'You: '}{last.text || 'Something other than text'}</small></span><em>{ago(last.at)}{!last.mine && <small>Waiting for you</small>}</em></button></li>; })}</ul>{talk}</div> : data && !o.notes.messages && <p className="empty">No conversations yet.</p>}
-    <p className="hint">{limits}</p></>;
-}
 /** Her own ready answers, one press from any reply box. */
-function Saved({ use, text }: { use: (v: string) => void; text: string }) {
+export function Saved({ use, text }: { use: (v: string) => void; text: string }) {
   const all = useAll('snippet').filter((x) => x.type !== 'hook' && x.text), [open, setOpen] = useState(false);
   return <div className="saved"><button className="btn small quiet" aria-expanded={open} onClick={() => setOpen(!open)}>Saved replies</button>{text.trim() && !all.some((x) => x.text === text.trim()) && <button className="btn small quiet" onClick={() => { create('snippet', { type: 'reply', text: text.trim() }); toast('Saved for next time'); }}>Save this one</button>}
     {open && (all.length ? <ul>{all.map((x) => <li key={x.id}><button className="btn small" onClick={() => { use(x.text); setOpen(false); }}>{x.title || x.text}</button></li>)}</ul> : <p className="hint">None yet. Write a reply and press “Save this one”, or add answers under Questions.</p>)}</div>;
