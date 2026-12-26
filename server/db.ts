@@ -62,7 +62,7 @@ export function keepVersion(projectId: string, note: string, from?: object) {
 }
 
 /** Takes the phone's changes, returns everything it has not seen. The newest edit of a record wins. */
-export function sync(since: unknown, changes: unknown[]) {
+export function sync(since: unknown, changes: unknown[], hidden: Kind[] = []) {
   let seq = maxSeq();
   const from = Number.isInteger(since) && (since as number) <= seq ? (since as number) : 0;
   const lost: object[] = [], refused: { id: string; why: string }[] = [];
@@ -70,6 +70,7 @@ export function sync(since: unknown, changes: unknown[]) {
     for (const raw of changes as any[]) {
       const id = typeof raw?.id === 'string' ? raw.id.slice(0, 64) : '';
       if (!isKind(raw?.kind)) { refused.push({ id, why: 'Unknown kind of record' }); continue; }
+      if (hidden.includes(raw.kind)) continue; // access was taken away while this was waiting to be sent
       const shape = kinds[raw.kind as Kind] as typeof kinds.todo; // any one of them; only the common fields are used here
       const got = raw.deleted ? shape.partial().safeParse({ id: raw.id, kind: raw.kind, updatedAt: raw.updatedAt, deleted: true }) : shape.safeParse(raw);
       if (!got.success || !id) { refused.push({ id, why: got.error?.issues[0] ? `${got.error.issues[0].path.join('.')}: ${got.error.issues[0].message}` : 'Invalid record' }); continue; }
@@ -88,7 +89,7 @@ export function sync(since: unknown, changes: unknown[]) {
       write(it, ++seq);
     }
   });
-  const items = all<{ data: string }>('SELECT data FROM items WHERE seq > ? ORDER BY seq', from).map((r) => JSON.parse(r.data));
+  const items = all<{ data: string }>('SELECT data FROM items WHERE seq > ? ORDER BY seq', from).map((r) => JSON.parse(r.data)).filter((x) => !hidden.includes(x.kind));
   return { seq, items: [...lost, ...items], refused };
 }
 

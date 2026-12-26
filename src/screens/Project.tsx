@@ -4,7 +4,7 @@ import { METRIC_NAMES } from '../../shared/results';
 import { useApp } from '../App';
 import { askAi, post, useFiles, useGet } from '../api';
 import { nextStep } from '../plan';
-import { ago, flush, getItem, newId, remove, save, today, useAll, useItem, type Project } from '../store';
+import { ago, flush, getItem, newId, remove, save, today, useAll, useCan, useItem, type Project } from '../store';
 import { CoverMaker, templateFrom } from './Create';
 import { Checks, Choice, copy, Field, Files, Prompter, Proposals, Sample, Select, Sheet, Title, toast, undoable } from '../ui';
 
@@ -13,7 +13,7 @@ function Translate({ id, use }: { id: string; use: (v: string) => void }) {
   return <div className="translate"><Select label="Put the caption into" value={to} onChange={setTo} options={['Hinglish', 'Hindi', 'English'].map((x) => [x, x])} /><Proposals key={to} task="translate" id={id} text={to} keep={id} button="Translate" use={use} /></div>;
 }
 export function ProjectPage({ id }: { id: string }) {
-  const { go, edit } = useApp(), p = useItem('project', id), songs = useAll('song'), deals = useAll('deal'), series = [...new Set(useAll('project').map((x) => x.series).filter(Boolean))];
+  const { go, edit } = useApp(), money = useCan('money'), p = useItem('project', id), songs = useAll('song'), deals = useAll('deal'), series = [...new Set(useAll('project').map((x) => x.series).filter(Boolean))];
   const [history, setHistory] = useState(false), [prompt, setPrompt] = useState(false), [cover, setCover] = useState(false), [notes, setNotes] = useState<{ notes: { quote: string; problem: string; fix: string }[]; strongest: string } | null>(null), [busy, setBusy] = useState(false);
   const voice = useItem('voice', 'voice');
   if (!p) return <p className="empty">This project was deleted. <a href="#/content/projects">See all projects</a></p>;
@@ -66,8 +66,8 @@ export function ProjectPage({ id }: { id: string }) {
         <div className="pair"><Field label="Shoot day" type="date" value={p.shootDate} onChange={(shootDate) => set({ shootDate })} /><Select label="Format" value={p.format} onChange={(f) => set({ format: f as Project['format'] })} options={FORMATS.map((f) => [f, f])} /></div>
         <Checks label="Shots" items={p.shots} onChange={(shots) => set({ shots })} add="Add a shot"><Proposals small task="shots" id={id} button={p.script ? 'Turn the script into shots' : 'Suggest a shot list'} pick={(r) => [r.items.join('\n')]} use={add('shots')} useLabel="Add these" /></Checks>
         <Checks label="Checklist" items={p.checklist} onChange={(checklist) => set({ checklist })} add="Add something to remember"><Proposals small task="checklist" id={id} button="Suggest a checklist" pick={(r) => [r.items.join('\n')]} use={add('checklist')} useLabel="Add these" /></Checks>
-        <div className="pair"><Select label="Song" value={p.songId} onChange={(songId) => set({ songId })} options={[['', 'No song'], ...songs.map((s): [string, string] => [s.id, s.title || 'Untitled song'])]} /><Select label="Brand deal" value={p.dealId} onChange={(dealId) => set({ dealId })} options={[['', 'My own post'], ...deals.map((d): [string, string] => [d.id, d.brand || 'Unnamed brand'])]} /></div>
-        {(song || p.dealId) && <div className="actions">{song && <button className="btn small" onClick={() => edit('song', song.id)}>Open song and permissions</button>}{p.dealId && <button className="btn small" onClick={() => edit('deal', p.dealId)}>Open deal</button>}</div>}
+        <div className="pair"><Select label="Song" value={p.songId} onChange={(songId) => set({ songId })} options={[['', 'No song'], ...songs.map((s): [string, string] => [s.id, s.title || 'Untitled song'])]} />{money && <Select label="Brand deal" value={p.dealId} onChange={(dealId) => set({ dealId })} options={[['', 'My own post'], ...deals.map((d): [string, string] => [d.id, d.brand || 'Unnamed brand'])]} />}</div>
+        {(song || deals.some((d) => d.id === p.dealId)) && <div className="actions">{song && <button className="btn small" onClick={() => edit('song', song.id)}>Open song and permissions</button>}{deals.some((d) => d.id === p.dealId) && <button className="btn small" onClick={() => edit('deal', p.dealId)}>Open deal</button>}</div>}
       </section>
       </div></div>
       <p className="end"><button className="btn quiet" onClick={() => { remove(id); undoable(id, 'Project deleted'); go('content/projects'); }}>Delete project</button></p>

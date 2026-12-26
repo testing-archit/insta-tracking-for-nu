@@ -97,10 +97,10 @@ function vapid() {
 }
 export const devices = () => ({ key: vapid().publicKey, devices: all('SELECT endpoint, name, added FROM push_devices ORDER BY added DESC').map((d) => ({ id: hash(d.endpoint), name: d.name, added: d.added })) });
 const hash = (x: string) => crypto.createHash('sha256').update(x).digest('hex').slice(0, 16);
-export function addDevice(b: any) {
+export function addDevice(b: any, userId: string) {
   const got = z.object({ endpoint: z.string().url().startsWith('https://').max(2000), keys: z.object({ p256dh: z.string().max(400), auth: z.string().max(200) }), name: z.string().max(80) }).safeParse(b);
   if (!got.success) throw new Problem(400, 'This browser didn’t give a usable address for notifications.');
-  run('INSERT INTO push_devices VALUES (?, ?, ?, ?) ON CONFLICT(endpoint) DO UPDATE SET keys = excluded.keys', got.data.endpoint, JSON.stringify(got.data.keys), got.data.name, Date.now());
+  run('INSERT INTO push_devices VALUES (?, ?, ?, ?, ?) ON CONFLICT(endpoint) DO UPDATE SET keys = excluded.keys, user_id = excluded.user_id', got.data.endpoint, JSON.stringify(got.data.keys), got.data.name, Date.now(), userId);
   return devices();
 }
 export function dropDevice(id: string) { for (const d of all('SELECT endpoint FROM push_devices')) if (hash(d.endpoint) === id) run('DELETE FROM push_devices WHERE endpoint = ?', d.endpoint); return devices(); }

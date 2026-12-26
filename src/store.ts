@@ -1,6 +1,7 @@
 // Local-first: every change is saved on this device at once and sent to the server when there is a connection.
 import { useMemo, useSyncExternalStore } from 'react';
 import { blank } from '../shared/constants';
+import { can, hiddenKinds, type Access, type Me } from '../shared/access';
 import type { Item, Kind } from '../shared/schema';
 
 export type { Item, Kind };
@@ -8,9 +9,9 @@ export type Project = Item<'project'>; export type Idea = Item<'idea'>; export t
 export type Invoice = Item<'invoice'>; export type Experiment = Item<'experiment'>; export type Todo = Item<'todo'>; export type Riyaz = Item<'riyaz'>; export type Kit = Item<'kit'>; export type Prefs = Item<'prefs'>; export type Memo = Item<'memo'>; export type Voice = Item<'voice'>;
 type Any = { id: string; kind: Kind; updatedAt: number; deleted?: boolean; sample?: boolean } & Record<string, any>;
 
-interface State { items: Record<string, Any>; dirty: string[]; seq: number; letter: string }
+interface State { items: Record<string, Any>; dirty: string[]; seq: number; letter: string; me: Me | null }
 const KEY = 'avni-data';
-const EMPTY: State = { items: {}, dirty: [], seq: 0, letter: '' };
+const EMPTY: State = { items: {}, dirty: [], seq: 0, letter: '', me: null };
 let state: State = (() => { try { return { ...EMPTY, ...JSON.parse(localStorage.getItem(KEY) || '{}') }; } catch { return EMPTY; } })();
 const subs = new Set<() => void>();
 const subscribe = (f: () => void) => { subs.add(f); return () => { subs.delete(f); }; };
@@ -52,20 +53,30 @@ async function send() {
   const sent = new Map(state.dirty.map((id) => [id, state.items[id].updatedAt]));
   try {
     const res = await fetch('/api/sync', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ since: state.seq, changes: [...sent.keys()].map((id) => state.items[id]) }) });
-    if (res.status === 401) { setStatus('signedout'); return; }
+    if (res.status === 401) { signedOut(); return; }
     if (!res.ok) throw new Error(String(res.status));
-    const got: { seq: number; items: Any[]; letter: string; refused: { id: string; why: string }[] } = await res.json();
+    const got: { seq: number; items: Any[]; letter: string; me: Me; refused: { id: string; why: string }[] } = await res.json();
     const dirty = state.dirty.filter((id) => state.items[id].updatedAt !== sent.get(id)), items = { ...state.items };
     for (const it of got.items) if (!dirty.includes(it.id)) items[it.id] = it;
     refused = got.refused.map((r) => r.id);
     if (got.refused.length) console.warn('Not saved on the server:', got.refused);
     synced = true;
-    set({ items, dirty, seq: got.seq, letter: got.letter });
+    // When someone's access changes, drop what they may no longer see and fetch everything again, so nothing newly opened is missed.
+    const hidden = hiddenKinds(got.me), changed = !!state.me && hiddenKinds(state.me).join() !== hidden.join();
+    for (const id of Object.keys(items)) if (hidden.includes(items[id].kind)) delete items[id];
+    set({ items, dirty: dirty.filter((id) => items[id]), seq: changed ? 0 : got.seq, letter: got.letter, me: got.me });
     setStatus('ok');
+    if (changed) await send();
   } catch { setStatus('offline'); }
 }
 export function forget() { localStorage.removeItem(KEY); state = EMPTY; synced = false; tell(); }
-export const signedInAgain = () => { setStatus('ok'); return sync(); };
+/** Keeps only what hasn't reached the server, so a device that was signed out holds nothing else. */
+function signedOut() { set({ items: Object.fromEntries(state.dirty.map((id) => [id, state.items[id]])), seq: 0, letter: '' }); synced = false; setStatus('signedout'); }
+/** One device can be shared: someone else signing in starts from a clean copy. */
+export function signedInAs(me: Me) { if (state.me && state.me.id !== me.id) forget(); set({ me }); setStatus('ok'); return sync(); }
+export const useMe = () => useSyncExternalStore(subscribe, () => state.me);
+/** Whether to show something. The server checks again on every request. */
+export const useCan = (a: Access | 'admin') => can(useMe(), a);
 addEventListener('online', () => void sync());
 // Scheduled posts and memos change on the server, so look once a minute while the app is on screen.
 setInterval(() => { if (!document.hidden && synced && status !== 'signedout') void sync(); }, 60_000);

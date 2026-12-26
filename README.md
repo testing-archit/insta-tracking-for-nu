@@ -10,7 +10,7 @@ Needs Node 24 and ffmpeg (with libass, for burned-in subtitles).
     cp .env.example .env      # then fill in the keys
     npm run build && npm start
 
-Open the one-time link in `data/invite.txt`. Whoever opens it first chooses the passcode. The database is created and updated by itself on start; there is no separate setup.
+Say who the first admins are: copy `seed.example.admins.json` to `seed.admins.json`, or set `ADMIN_EMAILS` in the environment. The one marked `owner` is the creator (with `ADMIN_EMAILS`, the first). On first start each gets a one-time link in `data/invite.txt` to choose a password. The database is created and updated by itself on start; there is no separate setup.
 
 | Command | Does |
 |---|---|
@@ -18,13 +18,24 @@ Open the one-time link in `data/invite.txt`. Whoever opens it first chooses the 
 | `npm test` | server tests, with stand-ins for Instagram and AI (no keys, no cost) |
 | `npm run test:ui` | browser tests in Chrome, six parts at once; add names to run some, e.g. `create plan`. Needs a build first |
 | `npm run backup` | backup now into `data/backups` (one is made every night; 14 are kept) |
-| `npm run invite` | new invite link, for a forgotten passcode. Data stays |
+| `npm run link -- you@example.com` | new password link for someone on the team, for when no admin can sign in |
 
 Settings are explained in [.env.example](.env.example); Instagram in [docs/INSTAGRAM.md](docs/INSTAGRAM.md).
 
+## People
+
+Everyone signs in with their own email and password. Admins invite people under **Team**: the app makes a link, and the admin sends it (the app sends no email). Links work once, for 7 days.
+
+- **Admins** can do everything.
+- **Team members** work on ideas, projects, recordings, music and the calendar, and see results. Posting, comments and messages, brands and money, and agents are each off until an admin switches them on. The server checks this on every request, and records someone may not see are never sent to their device.
+- The owner can't be removed or made a member. Only the owner gets the letter.
+- The sign-in page shows the connected Instagram account's profile photo. It is the only thing visible without signing in, apart from the media kit once that is made public.
+
+`seed.admins.json` is private: it is ignored by git and only read when an account doesn't exist yet.
+
 ## The letter
 
-Put your words in `letter.txt` in the data folder. An envelope appears on her first screen. No file, no envelope.
+Put your words in `letter.txt` in the data folder. An envelope appears on her first screen, and only for her account. No file, no envelope.
 
 ## Where things are
 
@@ -53,7 +64,7 @@ Any Linux machine with Docker, 1 GB of free memory or swap to spare, and an HTTP
 3. `docker compose up -d --build`. It listens on 127.0.0.1:4170 only.
 4. Caddy: `your.address { reverse_proxy 127.0.0.1:4170 }`. If Caddy runs in its own container without host networking, put both on one Docker network and use `avni:4170`.
 5. `docker compose cp letter.txt avni:/data/letter.txt`
-6. `docker compose exec avni cat /data/invite.txt` and send her that link.
+6. `docker compose exec avni cat /data/invite.txt` and send each admin their link.
 
 Update: copy the new files and run step 3 again. Data is in the `avni-data` volume.
 

@@ -6,7 +6,7 @@ import { Head } from '../App';
 import { askAi, del, post, useGet } from '../api';
 import { Icon } from '../icons';
 import { Setup, useConnect } from '../instagram';
-import { ago, create, fromIso, remove, save, useAll, useItem } from '../store';
+import { ago, create, fromIso, remove, save, useAll, useCan, useItem } from '../store';
 import { copy, Field, Proposals, Select, Sheet, Switch, Tabs, toast, undoable, useWide } from '../ui';
 import { useReport } from './Agents';
 import { finish } from './Create';
@@ -18,12 +18,12 @@ const short = (d: string) => fromIso(d).toLocaleDateString('en-IN', { day: 'nume
 const fail = (e: unknown) => toast((e as Error).message);
 
 export function Instagram({ route }: { route: string[] }) {
-  const at = ['posts', 'comments', 'messages', 'mentions', 'questions', 'people'].includes(route[1]) ? route[1] : 'overview', o = useOverview(), s = o.data, [busy, setBusy] = useState(false);
+  const inbox = useCan('inbox'), at = (inbox ? ['posts', 'comments', 'messages', 'mentions', 'questions', 'people'] : ['posts']).includes(route[1]) ? route[1] : 'overview', o = useOverview(), s = o.data, [busy, setBusy] = useState(false);
   const check = async () => { setBusy(true); try { await post('/api/instagram/refresh'); toast('Checking Instagram. New things appear here in a moment.'); setTimeout(() => { void o.reload(); setBusy(false); }, 5000); } catch (e) { fail(e); setBusy(false); } };
   return (
     <>
       <Head action={s?.connected && <button className="btn" disabled={busy} onClick={check}>{busy ? 'Checking…' : 'Check now'}</button>}>{s?.connected ? (s.checked.posts || s.imported ? `New posts come in by themselves. Last checked ${ago(s.checked.posts || s.imported)}.` : 'Your posts are being brought in.') : 'Your profile, posts, comments and messages in one place.'}</Head>
-      <Tabs base="instagram" at={at} items={[['overview', 'Overview'], ['posts', 'Posts'], ['comments', 'Comments'], ['messages', 'Messages'], ['mentions', 'Mentions'], ['questions', 'Questions'], ['people', 'Regulars']]} />
+      <Tabs base="instagram" at={at} items={[['overview', 'Overview'], ['posts', 'Posts'], ...(inbox ? [['comments', 'Comments'], ['messages', 'Messages'], ['mentions', 'Mentions'], ['questions', 'Questions'], ['people', 'Regulars']] as [string, string][] : [])]} />
       {o.error && <p className="error" role="alert">{o.error}</p>}
       {s?.problem && <p className="error" role="alert">{s.problem} <a href="#/profile/settings">Open settings</a></p>}
       {s?.resting && <p className="lead">Instagram has asked the app to slow down, so checks are paused for up to an hour.</p>}
@@ -35,8 +35,9 @@ export function Instagram({ route }: { route: string[] }) {
   );
 }
 function NotConnected() {
+  const admin = useCan('admin');
   const { s, connect, sheet } = useConnect();
-  return <section><h2>Connect Instagram to fill this in</h2><p className="lead">Everything here comes straight from Instagram, so there’s nothing to show until it’s connected. No made-up numbers.</p>{s && !(s.configured && s.https) && <Setup s={s} />}<button className="btn solid" onClick={connect}>Connect Instagram</button>{sheet}</section>;
+  return <section><h2>Connect Instagram to fill this in</h2><p className="lead">Everything here comes straight from Instagram, so there’s nothing to show until it’s connected. No made-up numbers.</p>{admin && s && !(s.configured && s.https) && <Setup s={s} />}{admin ? <button className="btn solid" onClick={connect}>Connect Instagram</button> : <p className="hint">An admin can connect it in Settings.</p>}{sheet}</section>;
 }
 /** Says what is missing and why, in place of a number. */
 const Missing = ({ children }: { children: ReactNode }) => <p className="missing">{children}</p>;
@@ -92,14 +93,14 @@ function Posts({ o, first = '' }: { o: Overview; first?: string }) {
   );
 }
 function PostSheet({ m, usual, can, onClose, reload }: { m: Media; usual: (k: string) => number; can: Overview['can']; onClose: () => void; reload: () => Promise<void> }) {
-  const r = useResults(), p = r.posts.find((x) => x.igMediaId === m.id), [tag, setTag] = useState(false), [mine, setMine] = useState(''), [busy, setBusy] = useState(false), t = useItem('posttag', `tag-${m.id}`);
+  const inbox = useCan('inbox'), as = useOverview().data?.account?.username, r = useResults(), p = r.posts.find((x) => x.igMediaId === m.id), [tag, setTag] = useState(false), [mine, setMine] = useState(''), [busy, setBusy] = useState(false), t = useItem('posttag', `tag-${m.id}`);
   const comments = async (on: boolean) => { try { await post(`/api/instagram/posts/${m.id}/comments`, { on }); await reload(); toast(on ? 'Comments are on for this post' : 'Comments are off for this post'); } catch (e) { fail(e); } };
   if (tag && p) return <TagSheet p={p} onClose={() => { setTag(false); void r.reload(); }} />;
   return <Sheet label={m.type} onClose={onClose}><div className="post-top"><img src={`/api/instagram/thumb/${m.id}`} alt="" onError={(e) => { e.currentTarget.hidden = true; }} /><div><p className="caption">{m.caption || 'No caption.'}</p><p className="hint">Posted {new Date(m.at).toLocaleString('en-IN', { day: 'numeric', month: 'long', year: 'numeric', hour: 'numeric', minute: '2-digit' })}</p></div></div>
     <ul className="figures against">{SHOWN.filter(([k]) => applies(m.type, k)).map(([k, name]) => { const v = m.metrics[k], u = usual(k); return <li key={k}><span>{name}{v !== undefined && u > 0 && <small>Usually {say(k, u)}</small>}</span><b className={v === undefined ? 'none' : ''}>{v === undefined ? NONE : say(k, v)}</b>{v !== undefined && u > 0 && <i><u style={{ width: `${Math.min(100, (v / u) * 50)}%` }} /><s /></i>}</li>; })}</ul>
     <p className="hint">{m.fetched ? `Numbers from Instagram, updated ${ago(m.fetched)}.` : 'Only likes and comments so far.'} The mark in the middle of each bar is your usual for this kind of post.</p>
-    {can.comments && m.commentsOn !== null && <Switch label="Let people comment" hint="Changes the post on Instagram" on={m.commentsOn} onChange={comments} />}
-    {can.comments && m.commentsOn !== false && <div className="write"><Field label="Add a comment as you" rows={1} value={mine} onChange={setMine} /><button className="btn" disabled={!mine.trim() || busy} onClick={async () => { setBusy(true); try { await post(`/api/instagram/posts/${m.id}/write`, { message: mine }); setMine(''); toast('Comment posted'); } catch (e) { fail(e); } setBusy(false); }}>Post comment on Instagram</button></div>}
+    {inbox && can.comments && m.commentsOn !== null && <Switch label="Let people comment" hint="Changes the post on Instagram" on={m.commentsOn} onChange={comments} />}
+    {inbox && can.comments && m.commentsOn !== false && <div className="write"><Field label={`Add a comment as @${as}`} rows={1} value={mine} onChange={setMine} /><button className="btn" disabled={!mine.trim() || busy} onClick={async () => { setBusy(true); try { await post(`/api/instagram/posts/${m.id}/write`, { message: mine }); setMine(''); toast('Comment posted'); } catch (e) { fail(e); } setBusy(false); }}>Post comment on Instagram</button></div>}
     <div className="actions">{m.url && <a className="btn" href={m.url} target="_blank" rel="noreferrer">Open on Instagram</a>}{p && <button className="btn" onClick={() => setTag(true)}>{t?.pillar ? 'Change tags' : 'Tag it'}</button>}</div></Sheet>;
 }
 

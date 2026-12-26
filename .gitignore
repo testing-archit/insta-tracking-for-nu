@@ -5,6 +5,7 @@ data
 .env.*
 !.env.example
 seed.json
+seed.admins.json
 letter.txt
 *.db
 *.db-*

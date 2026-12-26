@@ -1,10 +1,11 @@
-import { createContext, useContext, useEffect, useState, type FormEvent, type ReactNode } from 'react';
+import { createContext, useContext, useEffect, useState, type ReactNode } from 'react';
 import { blank } from '../shared/constants';
-import { clearSamples, create, forget, getItem, getPrefs, isEmpty, loadSamples, remove, signedInAgain, sync, useAll, usePrefs, useRefused, useStatus, useSynced, useUnsent, type Item } from './store';
+import { clearSamples, create, getItem, getPrefs, isEmpty, loadSamples, remove, signedInAs, sync, useAll, useMe, usePrefs, useRefused, useStatus, useSynced, useUnsent, type Item } from './store';
 import { useSound } from './audio';
 import { Icon, type IconName } from './icons';
 import { Account } from './instagram';
-import { post, useGet } from './api';
+import { useGet } from './api';
+import { can, type Access, type Me } from '../shared/access';
 import { n0 } from './charts';
 import { Sheet, Toasts } from './ui';
 import { Agents } from './screens/Agents';
@@ -17,6 +18,8 @@ import { Insights, ExperimentSheet } from './screens/Insights';
 import { Instagram } from './screens/Instagram';
 import { useOverview } from './screens/Pulse';
 import { Profile } from './screens/Profile';
+import { SignIn } from './screens/SignIn';
+import { Team } from './screens/Team';
 
 const SHEETS = { idea: IdeaSheet, song: SongSheet, deal: DealSheet, invoice: InvoiceSheet, experiment: ExperimentSheet };
 type SheetKind = keyof typeof SHEETS;
@@ -25,31 +28,33 @@ interface AppCtx { edit: (kind: Openable | 'page', id: string) => void; make: <K
 const Ctx = createContext<AppCtx>(null!);
 export const useApp = () => useContext(Ctx);
 
-const TABS: { path: IconName; name: string; Screen: (p: { route: string[] }) => ReactNode }[] = [
+const TABS: { path: IconName; name: string; Screen: (p: { route: string[] }) => ReactNode; need?: Access | 'admin' }[] = [
   { path: 'home', name: 'Home', Screen: Home },
   { path: 'content', name: 'Content', Screen: Content },
   { path: 'calendar', name: 'Calendar', Screen: CalendarPages },
   { path: 'music', name: 'Music', Screen: Music },
   { path: 'instagram', name: 'Instagram', Screen: Instagram },
-  { path: 'agents', name: 'Agents', Screen: Agents },
-  { path: 'brands', name: 'Brands', Screen: Brands },
+  { path: 'agents', name: 'Agents', Screen: Agents, need: 'agents' },
+  { path: 'brands', name: 'Brands', Screen: Brands, need: 'money' },
   { path: 'insights', name: 'Insights', Screen: Insights },
+  { path: 'team', name: 'Team', Screen: Team, need: 'admin' },
   { path: 'profile', name: 'Profile', Screen: Profile },
 ];
 const ON_PHONE = 4; // the rest sit behind More
 const readRoute = () => { const r = location.hash.replace(/^#\//, '').split('/').map(decodeURIComponent); return `${r[0]}/${r[1]}` === 'insights/comments' ? ['instagram', 'comments'] : TABS.some((t) => t.path === r[0]) ? r : ['home']; };
 const tabOf = (r: string[]) => TABS.findIndex((t) => t.path === r[0]);
 
+export const initials = (name: string) => name.split(' ').filter(Boolean).map((x) => x[0]).slice(0, 2).join('').toUpperCase();
 function Nav({ at }: { at: number }) {
-  const [more, setMore] = useState(false), { playing } = useSound(), ig = useOverview().data, waiting = useGet<{ replied: boolean; hidden: boolean }[]>(ig?.connected ? '/api/comments' : null, () => 120_000).data?.filter((c) => !c.replied && !c.hidden).length ?? 0;
+  const me = useMe(), mine = TABS.map((t, i) => [t, i] as const).filter(([t]) => !t.need || can(me, t.need)), [more, setMore] = useState(false), { playing } = useSound(), ig = useOverview().data, waiting = useGet<{ replied: boolean; hidden: boolean }[]>(ig?.connected && can(me, 'inbox') ? '/api/comments' : null, () => 120_000).data?.filter((c) => !c.replied && !c.hidden).length ?? 0;
   useEffect(() => { const f = () => setMore(false); addEventListener('hashchange', f); return () => removeEventListener('hashchange', f); }, []);
   const link = (t: (typeof TABS)[number], i: number, cls = '') => <a key={t.path} className={cls} href={`#/${t.path}`} aria-current={at === i ? 'page' : undefined} onClick={() => setMore(false)}><Icon name={t.path} /><span>{t.name}</span>{t.path === 'music' && playing && <i title="Tanpura is playing" />}{t.path === 'instagram' && waiting > 0 && <span className="count" title="Comments waiting for a reply">{waiting > 99 ? '99+' : waiting}</span>}</a>;
   const p = ig?.connected ? ig.profile : null, who = <a className="who" href="#/home">{p?.picture && <img src="/api/instagram/picture" alt="" />}<span><b>Avni’s Studio</b>{p && p.followers !== null && <small>{n0(p.followers)} followers</small>}</span></a>;
   return (
     <>
-      <div className="sidebar">{who}<nav aria-label="Sections">{TABS.map((t, i) => link(t, i))}</nav>{(!p || ig?.problem) && <Account />}</div>
-      <nav className="tabbar" aria-label="Sections">{TABS.slice(0, ON_PHONE).map((t, i) => link(t, i))}<button aria-current={at >= ON_PHONE ? 'page' : undefined} onClick={() => setMore(true)}><Icon name="more" /><span>{at >= ON_PHONE ? TABS[at].name : 'More'}</span></button></nav>
-      {more && <Sheet label="More" onClose={() => setMore(false)}><nav className="more" aria-label="More sections">{TABS.slice(ON_PHONE).map((t, i) => link(t, i + ON_PHONE))}</nav><Account /></Sheet>}
+      <div className="sidebar">{who}<nav aria-label="Sections">{mine.map(([t, i]) => link(t, i))}</nav><div className="foot">{(!p || ig?.problem) && can(me, 'admin') && <Account />}{me && <a className="signed" href="#/profile/account"><i aria-hidden="true">{initials(me.name)}</i><span>{me.name}<small>{me.role === 'admin' ? 'Admin' : 'Team member'}</small></span></a>}</div></div>
+      <nav className="tabbar" aria-label="Sections">{mine.slice(0, ON_PHONE).map(([t, i]) => link(t, i))}<button aria-current={at >= ON_PHONE ? 'page' : undefined} onClick={() => setMore(true)}><Icon name="more" /><span>{at >= ON_PHONE ? TABS[at].name : 'More'}</span></button></nav>
+      {more && <Sheet label="More" onClose={() => setMore(false)}><nav className="more" aria-label="More sections">{mine.slice(ON_PHONE).map(([t, i]) => link(t, i))}</nav>{can(me, 'admin') && <Account />}</Sheet>}
     </>
   );
 }
@@ -65,18 +70,17 @@ const PASSIVE = ['stage', 'status', 'pay', 'pillar', 'format', 'ideaId', 'projec
 const isBlank = (it: any, kind: SheetKind) => Object.entries(blank[kind]).every(([k, v]) => PASSIVE.includes(k) || JSON.stringify(it[k] ?? v) === JSON.stringify(v));
 
 export function App() {
-  const [auth, setAuth] = useState<'loading' | 'in' | 'out'>('loading'), [route, setRoute] = useState(readRoute), [open, setOpen] = useState<{ kind: SheetKind; id: string } | null>(null);
-  const status = useStatus(), unsent = useUnsent(), synced = useSynced(), refused = useRefused(), tab = tabOf(route);
+  const [auth, setAuth] = useState<'loading' | 'in' | 'out'>('loading'), [photo, setPhoto] = useState(false), [route, setRoute] = useState(readRoute), [open, setOpen] = useState<{ kind: SheetKind; id: string } | null>(null);
+  const status = useStatus(), me = useMe(), unsent = useUnsent(), synced = useSynced(), refused = useRefused(), at = tabOf(route), tab = !TABS[at].need || can(me, TABS[at].need) ? at : 0;
   useEffect(() => {
-    if (/^#invite=/.test(location.hash)) { setAuth('out'); return; }
-    fetch('/api/me').then((r) => r.json()).then((m) => { setAuth(m.signedIn ? 'in' : 'out'); if (m.signedIn) void sync(); }).catch(() => setAuth(localStorage.getItem('avni-data') ? 'in' : 'out'));
+    fetch('/api/me').then((r) => r.json()).then((m: { me: Me | null; photo: boolean }) => { const invited = /^#invite=/.test(location.hash); setPhoto(m.photo); setAuth(m.me && !invited ? 'in' : 'out'); if (m.me && !invited) void signedInAs(m.me); }).catch(() => setAuth(localStorage.getItem('avni-data') ? 'in' : 'out'));
   }, []);
   useEffect(() => { if (status === 'signedout') setAuth('out'); }, [status]);
-  useEffect(() => { if (synced && !getPrefs().samples && isEmpty()) void loadSamples(); }, [synced]);
+  useEffect(() => { if (synced && can(me, 'admin') && !getPrefs().samples && isEmpty()) void loadSamples(); }, [synced, me]);
   useEffect(() => { const f = () => { setRoute(readRoute()); setOpen(null); scrollTo(0, 0); }; addEventListener('hashchange', f); return () => removeEventListener('hashchange', f); }, []);
 
   if (auth === 'loading') return null;
-  if (auth === 'out') return <><Door onIn={() => { setAuth('in'); setRoute(readRoute()); void signedInAgain(); }} /><Toasts /></>;
+  if (auth === 'out') return <><SignIn photo={photo} onIn={(who) => { setAuth('in'); setRoute(readRoute()); void signedInAs(who); }} /><Toasts /></>;
   const close = () => { if (open) { const it = getItem(open.kind, open.id); if (it && isBlank(it, open.kind)) remove(open.id); } setOpen(null); };
   const go = (path: string) => { location.hash = `#/${path}`; };
   const edit: AppCtx['edit'] = (kind, id) => (kind === 'page' ? go(id) : kind === 'project' ? go(`content/project/${id}`) : setOpen({ kind, id }));
@@ -96,37 +100,5 @@ export function App() {
       {Open && <Open key={open.id} id={open.id} onClose={close} />}
       <Toasts />
     </Ctx.Provider>
-  );
-}
-
-function Door({ onIn }: { onIn: () => void }) {
-  const [invite] = useState(() => /^#invite=([\w-]+)/.exec(location.hash)?.[1]);
-  const [pass, setPass] = useState('');
-  const [error, setError] = useState('');
-  const [busy, setBusy] = useState(false);
-  const submit = async (e: FormEvent) => {
-    e.preventDefault(); setBusy(true); setError('');
-    try {
-      await post(invite ? '/api/setup' : '/api/login', { invite, passcode: pass });
-      if (invite) forget();
-      history.replaceState(null, '', '/');
-      onIn();
-    } catch (err) { setError((err as Error).message); setBusy(false); }
-  };
-  return (
-    <main className="door">
-      <div className="door-in">
-        <img src="/icon-192.png" alt="" />
-        <h1>Avni’s Studio</h1>
-        <p>{invite ? 'Welcome, Avni. Choose a passcode that only you know.' : 'Enter your passcode to continue.'}</p>
-        <form onSubmit={submit}>
-          <input type="text" name="username" autoComplete="username" defaultValue="avni" hidden readOnly />
-          <label htmlFor="pass">Passcode</label>
-          <input id="pass" type="password" autoComplete={invite ? 'new-password' : 'current-password'} value={pass} onChange={(e) => setPass(e.target.value)} minLength={invite ? 6 : 1} required autoFocus />
-          {error && <p className="error" role="alert">{error}</p>}
-          <button className="btn solid" disabled={busy}>{invite ? 'Open my app' : 'Sign in'}</button>
-        </form>
-      </div>
-    </main>
   );
 }

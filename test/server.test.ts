@@ -54,11 +54,12 @@ const upload = async (file: string, name = path.basename(file)) => {
 };
 const project = (id: string, extra: object) => put({ id, kind: 'project', title: id, format: 'Reel', stage: 'Ready for review', caption: 'Hello', ...extra });
 
+const PASS = 'test-pass-1';
 let video: any, picture: any;
 before(async () => {
   await new Promise<void>((r) => stub.listen(0, '127.0.0.1', r));
   const at = `http://127.0.0.1:${(stub.address() as any).port}`;
-  Object.assign(process.env, { NODE_ENV: 'test', DATA_DIR: dir, PUBLIC_URL: 'https://studio.test', RETRY_MS: '20', META_APP_ID: '1', META_APP_SECRET: 'very-secret', META_CONFIG_ID: '2468', INSTAGRAM_GRAPH_URL: at, INSTAGRAM_TEST_TOKEN: '', MAX_FILE_MB: '20', AI_MONTHLY_BUDGET_USD: '1', GEMINI_API_KEY: '', DEEPGRAM_API_KEY: '', AI_PROVIDER: 'fake', TRANSCRIBE_PROVIDER: 'fake' });
+  Object.assign(process.env, { NODE_ENV: 'test', ADMIN_EMAILS: 'singer@example.com, helper@example.com', DATA_DIR: dir, PUBLIC_URL: 'https://studio.test', RETRY_MS: '20', META_APP_ID: '1', META_APP_SECRET: 'very-secret', META_CONFIG_ID: '2468', INSTAGRAM_GRAPH_URL: at, INSTAGRAM_TEST_TOKEN: '', MAX_FILE_MB: '20', AI_MONTHLY_BUDGET_USD: '1', GEMINI_API_KEY: '', DEEPGRAM_API_KEY: '', AI_PROVIDER: 'fake', TRANSCRIBE_PROVIDER: 'fake' });
   const provider = await import('../server/ai/provider.ts');
   mods = { provider, app: await import('../server/app.ts'), db: await import('../server/db.ts'), jobs: await import('../server/jobs.ts'), work: await import('../server/work.ts'), pub: await import('../server/publish.ts'), config: await import('../server/config.ts') };
   provider.registerWriter('fake', { name: 'Fake', ready: () => true, estimate: () => 0.01, ask: async (a) => { mods.asked = a; return { json: mods.answer, tokensIn: 100, tokensOut: 50, usd: 0.01 }; } });
@@ -66,12 +67,15 @@ before(async () => {
   mods.jobs.start();
   await new Promise<void>((r) => mods.app.server.listen(0, '127.0.0.1', r));
   base = `http://127.0.0.1:${mods.app.server.address().port}`;
-  const invite = mods.app.newInvite().split('invite=')[1];
-  assert.equal((await call('POST', '/api/setup', { invite: 'wrong', passcode: 'abcdef' })).status, 403);
-  const r = await call('POST', '/api/setup', { invite, passcode: 'abcdef' });
+  (await import('../server/people.ts')).addFirstAdmins();
+  const links = fs.readFileSync(path.join(dir, 'invite.txt'), 'utf8').trim().split('\n').map((l) => l.split('invite=')[1]);
+  assert.equal(links.length, 2); assert.equal((await call('POST', '/api/join', { invite: 'wrong', name: 'X', password: PASS })).status, 403);
+  assert.deepEqual((await call('POST', '/api/invite', { invite: links[0] })).json, { email: 'singer@example.com', name: 'singer', role: 'admin', back: false });
+  assert.equal((await call('POST', '/api/join', { invite: links[0], name: 'Singer', password: 'short' })).status, 400);
+  const r = await call('POST', '/api/join', { invite: links[0], name: 'Singer', password: PASS });
   cookie = r.headers.get('set-cookie')!.split(';')[0];
   assert.match(r.headers.get('set-cookie')!, /HttpOnly; SameSite=Lax; .*Secure/);
-  assert.equal((await call('POST', '/api/setup', { invite, passcode: 'other-pass' })).status, 403, 'an invite works once');
+  assert.equal((await call('POST', '/api/join', { invite: links[0], name: 'Again', password: PASS })).status, 403, 'a link works once');
   execFileSync('ffmpeg', ['-loglevel', 'error', '-f', 'lavfi', '-i', 'testsrc=s=360x640:r=30:d=6', '-f', 'lavfi', '-i', "sine=f=440:d=6,volume='if(between(t,2.2,3.8),0,1)':eval=frame", '-shortest', '-pix_fmt', 'yuv420p', '-c:v', 'libx264', '-c:a', 'aac', path.join(dir, 'clip.mp4')]);
   execFileSync('ffmpeg', ['-loglevel', 'error', '-f', 'lavfi', '-i', 'color=red:s=400x900', '-frames:v', '1', path.join(dir, 'tall.png')]);
   [video, picture] = await Promise.all([upload(path.join(dir, 'clip.mp4')), upload(path.join(dir, 'tall.png'))]);
@@ -81,15 +85,62 @@ after(() => { mods.jobs.stop(); mods.app.server.close(); mods.app.server.closeAl
 test('nothing private is readable without signing in', async () => {
   const keep = cookie; cookie = '';
   for (const [m, u] of [['POST', '/api/sync'], ['GET', '/api/files'], ['GET', `/api/files/${video.id}/original`], ['GET', '/api/export'], ['GET', '/api/results'], ['POST', '/api/ai/hooks'], ['POST', '/api/erase'], ['GET', '/api/instagram']] as const) assert.equal((await call(m, u, m === 'POST' ? {} : undefined)).status, 401, u);
-  assert.equal((await call('GET', '/api/kit')).status, 404);
+  assert.equal((await call('GET', '/api/kit')).status, 404); assert.equal((await call('GET', '/api/photo')).status, 404); assert.equal((await call('GET', '/api/instagram/picture')).status, 401);
   assert.equal((await call('GET', '/m/x/post.mp4/9999999999999/bad.mp4')).status, 404);
   cookie = keep;
 });
-test('guessing the passcode gets blocked', async () => {
-  const from = { 'x-forwarded-for': '9.9.9.9' };
-  for (let i = 0; i < 8; i++) assert.equal((await call('POST', '/api/login', { passcode: 'nope' }, from)).status, 403);
-  assert.equal((await call('POST', '/api/login', { passcode: 'abcdef' }, from)).status, 429);
-  assert.equal((await call('POST', '/api/login', { passcode: 'abcdef' })).status, 200);
+test('guessing a password gets blocked, and says the same for an unknown email', async () => {
+  const from = { 'x-forwarded-for': '9.9.9.9' }, no = [];
+  for (let i = 0; i < 8; i++) { const r = await call('POST', '/api/login', { email: i % 2 ? 'singer@example.com' : 'nobody@example.com', password: 'nope' }, from); assert.equal(r.status, 403); no.push(r.json.error); }
+  assert.equal(new Set(no).size, 1);
+  assert.equal((await call('POST', '/api/login', { email: 'singer@example.com', password: PASS }, from)).status, 429);
+  assert.equal((await call('POST', '/api/login', { email: ' Singer@Example.com ', password: PASS })).status, 200);
+  assert.equal((await call('POST', '/api/login', { email: 'helper@example.com', password: '' })).status, 403, 'no password set yet');
+});
+test('a team member gets only what an admin switched on', async () => {
+  const boss = cookie, as = async (c: string, f: () => Promise<void>) => { cookie = c; try { await f(); } finally { cookie = boss; } };
+  fs.writeFileSync(path.join(dir, 'letter.txt'), 'Only for her');
+  await put({ id: 'deal-x', kind: 'deal', brand: 'Secret brand' }); await put({ id: 'idea-x', kind: 'idea', title: 'Shared idea' }); await put({ id: 'con-x', kind: 'contract', title: 'Terms', fileIds: [picture.id] });
+  const made = (await call('POST', '/api/team', { name: 'Editor', email: 'Editor@Example.com', role: 'member', access: ['nonsense'] })).json, invite = made.link.split('invite=')[1], id = made.id;
+  assert.match(made.link, /^https:\/\/studio\.test\/#invite=/); assert.equal(JSON.stringify(made.people).includes('scrypt') || 'pass' in made.people[0] || 'link' in made.people[0], false, 'no hashes leave the server');
+  assert.equal((await call('POST', '/api/team', { name: 'Twice', email: 'editor@example.com' })).status, 409);
+  assert.equal((await call('POST', '/api/team', { name: 'Bad', email: 'not an email' })).status, 400);
+  const joined = await call('POST', '/api/join', { invite, name: 'Ed', password: 'editor-pass' }), ed = joined.headers.get('set-cookie')!.split(';')[0];
+  assert.equal(joined.json.me.role, 'member'); assert.deepEqual(joined.json.me.access, []);
+  const kinds = async (since = 0) => new Set((await call('POST', '/api/sync', { since, changes: [] })).json.items.map((x: any) => x.kind));
+  await as(ed, async () => {
+    const got = (await call('POST', '/api/sync', { since: 0, changes: [{ id: 'deal-x', kind: 'deal', brand: 'Changed', updatedAt: Date.now() + 5000 }, { id: 'idea-ed', kind: 'idea', title: 'From the editor', updatedAt: Date.now() }] })).json;
+    assert.equal(JSON.stringify(got).includes('Secret brand'), false); assert.equal(got.letter, ''); assert.ok(got.items.some((x: any) => x.id === 'idea-x') && got.items.some((x: any) => x.id === 'idea-ed'));
+    for (const [m, u] of [['GET', '/api/team'], ['POST', '/api/team'], ['POST', `/api/team/${id}`], ['POST', `/api/team/${id}/link`], ['DELETE', `/api/team/${id}`], ['GET', '/api/comments'], ['GET', '/api/instagram/messages'], ['GET', '/api/instagram/mentions'], ['POST', '/api/instagram/messages/1'], ['POST', '/api/comments/1/reply'], ['POST', '/api/publish/x'], ['DELETE', '/api/publish/x'], ['GET', '/api/export'], ['POST', '/api/erase'], ['POST', '/api/limits'], ['POST', '/api/instagram/connect'], ['POST', '/api/instagram/disconnect'], ['GET', '/api/agents'], ['POST', '/api/chat'], ['GET', '/api/calendar'], ['GET', '/api/reminders'], ['POST', '/api/ai/contract'], ['POST', '/api/ai/dealreply'], ['GET', `/api/files/${picture.id}/original`]] as const)
+      assert.equal((await call(m, u, m === 'POST' ? { role: 'admin' } : undefined)).status, 403, `${m} ${u}`);
+    assert.equal((await call('GET', '/api/files')).json.files.some((f: any) => f.id === picture.id), false, 'contract pages are not listed');
+    assert.equal((await call('GET', '/api/instagram/overview')).status, 200);
+  });
+  assert.equal((await call('POST', '/api/sync', { since: 0, changes: [] })).json.items.find((x: any) => x.id === 'deal-x').brand, 'Secret brand');
+  assert.equal((await call('POST', '/api/sync', { since: 0, changes: [] })).json.letter, 'Only for her');
+  assert.equal((await call('POST', `/api/team/${id}`, { access: ['money'] })).status, 200);
+  await as(ed, async () => { assert.ok((await kinds()).has('deal'), 'counts at once'); assert.equal((await call('GET', '/api/comments')).status, 403); });
+  // A forgotten password: the old one works until the link is used, then every device is signed out.
+  const again = (await call('POST', `/api/team/${id}/link`, {})).json.link.split('invite=')[1];
+  await as(ed, async () => assert.equal((await call('POST', '/api/sync', { since: 0, changes: [] })).status, 200));
+  const back = await call('POST', '/api/join', { invite: again, name: 'Ed', password: 'editor-pass-2' });
+  await as(ed, async () => assert.equal((await call('GET', '/api/files')).status, 401));
+  assert.equal((await call('DELETE', `/api/team/${id}`)).status, 200);
+  await as(back.headers.get('set-cookie')!.split(';')[0], async () => assert.equal((await call('GET', '/api/files')).status, 401, 'removed means signed out'));
+  assert.equal((await call('POST', '/api/login', { email: 'editor@example.com', password: 'editor-pass-2' })).status, 403);
+  // Nobody can lock the studio: not yourself, and not its owner.
+  const me = (await call('GET', '/api/me')).json.me; assert.equal(me.owner, true);
+  assert.equal((await call('DELETE', `/api/team/${me.id}`)).status, 403); assert.equal((await call('POST', `/api/team/${me.id}`, { role: 'member' })).status, 403);
+  (await import('../server/people.ts')).addFirstAdmins(); assert.equal((await call('GET', '/api/team')).json.people.length, 2, 'a restart adds nobody twice');
+  for (const x of ['deal-x', 'idea-x', 'idea-ed', 'con-x']) await put({ id: x, kind: x.startsWith('deal') ? 'deal' : x.startsWith('con') ? 'contract' : 'idea', deleted: true });
+  fs.rmSync(path.join(dir, 'letter.txt'));
+});
+test('changing a password signs out other devices', async () => {
+  const other = (await call('POST', '/api/login', { email: 'singer@example.com', password: PASS })).headers.get('set-cookie')!.split(';')[0];
+  assert.equal((await call('POST', '/api/password', { current: 'wrong', next: 'another-pass' })).status, 403);
+  const r = await call('POST', '/api/password', { current: PASS, next: PASS }), old = cookie; cookie = other;
+  assert.equal((await call('GET', '/api/files')).status, 401); cookie = old; cookie = r.headers.get('set-cookie')!.split(';')[0];
+  assert.equal((await call('GET', '/api/files')).status, 200);
 });
 test('sync keeps the newest edit, fills defaults and refuses bad records without losing the good ones', async () => {
   const r = (await call('POST', '/api/sync', { since: 0, changes: [{ id: 's1', kind: 'idea', title: 'New', updatedAt: 2000 }, { id: 'bad', kind: 'idea', title: 5, updatedAt: 1 }, { id: 'x', kind: 'nope', updatedAt: 1 }] })).json;
@@ -453,7 +504,7 @@ test('a reel posted on Instagram comes in by itself', async () => {
   assert.ok((await call('GET', '/api/results')).json.posts.some((x: any) => x.title === 'Brand new'), 'it joins the results the agents read');
   // Meta's limit pauses background checks instead of hammering it.
   ig.say['GET /77/media'] = [{ error: { message: 'Application request limit reached', code: 4 } }, 400]; check(); await until(() => (mods.db.getSetting('ig_rest') ?? 0) > Date.now());
-  await until(() => ['done', 'failed'].includes(mods.jobs.latest('ig-watch', 'instagram').status)); calls.length = 0; check(); await new Promise((r) => setTimeout(r, 150)); assert.equal(calls.length, 0);
+  await until(() => !mods.db.one("SELECT 1 FROM jobs WHERE type LIKE 'ig-%' AND status NOT IN ('done', 'failed')")); calls.length = 0; check(); await new Promise((r) => setTimeout(r, 150)); assert.equal(calls.length, 0);
   assert.equal((await call('POST', '/api/instagram/refresh', {})).status, 429); assert.equal((await call('GET', '/api/instagram/overview')).json.resting, true); mods.db.delSetting('ig_rest');
 });
 test('comments can be answered once, hidden and deleted, only when she asks', async () => {
@@ -564,8 +615,8 @@ test('she can take everything out, and delete everything', async () => {
   const keep = await fetch(`${base}/api/export?files`, { headers: { cookie } }), zip = Buffer.from(await keep.arrayBuffer());
   assert.equal(zip.subarray(0, 2).toString(), 'PK'); assert.ok(zip.includes('records.json') && zip.includes('clip.mp4')); assert.equal(zip.includes('EAlong'), false);
   assert.ok(fs.statSync(mods.db.backup()).size > 1000);
-  assert.equal((await call('POST', '/api/erase', { passcode: 'wrong!' })).status, 403);
-  assert.equal((await call('POST', '/api/erase', { passcode: 'abcdef' })).status, 200);
+  assert.equal((await call('POST', '/api/erase', { password: 'wrong!' })).status, 403);
+  assert.equal((await call('POST', '/api/erase', { password: PASS })).status, 200);
   assert.equal((await call('POST', '/api/sync', { since: 0, changes: [] })).json.items.length, 0);
   assert.deepEqual(fs.readdirSync(path.join(dir, 'files')), []);
   assert.equal((await call('GET', '/api/instagram')).json.connected, false);

@@ -1,63 +1,26 @@
 import http, { type IncomingMessage, type ServerResponse } from 'node:http';
-import crypto from 'node:crypto';
 import fs from 'node:fs';
 import path from 'node:path';
 import { ZipFile } from 'yazl';
+import { hiddenKinds, type Access, type Me } from '../shared/access.ts';
 import { retime, toCsv, toEdl, toSrt, toVtt } from '../shared/edit.ts';
 import { setLimits, usage } from './ai/provider.ts';
 import { tasks, voice } from './ai/tasks.ts';
-import { DATA, DIST, MAX_STORAGE, plain, Problem, PUBLIC_URL, SECURE, sha } from './config.ts';
-import { all, db, delSetting, getItem, getSetting, keepVersion, one, run, setSetting, sync, tx } from './db.ts';
+import { DATA, DIST, MAX_STORAGE, plain, Problem, PUBLIC_URL, SECURE } from './config.ts';
+import { all, allItems, db, delSetting, getItem, keepVersion, one, run, sync, tx } from './db.ts';
 import * as files from './files.ts';
 import * as agents from './agents.ts';
 import * as ig from './instagram.ts';
 import * as social from './social.ts';
 import * as more from './more.ts';
 import { enqueue, forSubject, getJob, latest, once } from './jobs.ts';
+import * as people from './people.ts';
 import * as pub from './publish.ts';
 import { autoTranscribe, posts } from './work.ts';
 
-const YEAR = 365 * 24 * 3600;
-type Ctx = { req: IncomingMessage; res: ServerResponse; q: URLSearchParams; p: string[]; body: any };
-type Route = [method: string, path: RegExp, run: (c: Ctx) => unknown, open?: 'open'];
-
-// Signing in
-export function newInvite() {
-  const code = crypto.randomBytes(16).toString('base64url');
-  setSetting('invite', sha(code));
-  const link = `${PUBLIC_URL}/#invite=${code}`;
-  fs.writeFileSync(path.join(DATA, 'invite.txt'), `${link}\n`, { mode: 0o600 });
-  return link;
-}
-const hashPass = (pass: string, salt = crypto.randomBytes(16)) => `${salt.toString('hex')}:${crypto.scryptSync(pass, salt, 32).toString('hex')}`;
-function passOk(pass: unknown) {
-  const stored = getSetting('passcode');
-  if (!stored || typeof pass !== 'string' || pass.length > 200) return false;
-  const [salt, hash] = stored.split(':');
-  return crypto.timingSafeEqual(crypto.scryptSync(pass, Buffer.from(salt, 'hex'), 32), Buffer.from(hash, 'hex'));
-}
-const tries = new Map<string, { n: number; at: number }>();
-const addr = (req: IncomingMessage) => String(req.headers['x-forwarded-for'] ?? '').split(',').pop()!.trim() || req.socket.remoteAddress || '';
-function guard(req: IncomingMessage, ok: () => boolean, message: string) {
-  const ip = addr(req), t = tries.get(ip);
-  if (t && Date.now() - t.at > 15 * 60_000) tries.delete(ip);
-  if ((tries.get(ip)?.n ?? 0) >= 8) throw new Problem(429, 'Too many tries. Wait 15 minutes, then try again.');
-  if (ok()) { tries.delete(ip); return; }
-  const c = tries.get(ip) ?? { n: 0, at: Date.now() };
-  c.n++; tries.set(ip, c);
-  if (tries.size > 5000) tries.delete(tries.keys().next().value!);
-  throw new Problem(403, message);
-}
-const cookieOf = (req: IncomingMessage) => /(?:^|;\s*)avni=([\w-]+)/.exec(req.headers.cookie ?? '')?.[1];
-const signedIn = (req: IncomingMessage) => { const c = cookieOf(req); return !!c && !!one('SELECT 1 FROM sessions WHERE hash = ? AND expires > ?', sha(c), Date.now()); };
-const cookie = (v: string, age: number) => `avni=${v}; Path=/; HttpOnly; SameSite=Lax; Max-Age=${age}${SECURE ? '; Secure' : ''}`;
-function startSession(res: ServerResponse) {
-  const token = crypto.randomBytes(32).toString('base64url');
-  run('DELETE FROM sessions WHERE expires < ?', Date.now());
-  run('INSERT INTO sessions VALUES (?, ?)', sha(token), Date.now() + YEAR * 1000);
-  res.setHeader('Set-Cookie', cookie(token, YEAR));
-}
-const newPass = (p: unknown) => { if (typeof p !== 'string' || p.length < 6 || p.length > 200) throw new Problem(400, 'Use at least 6 characters.'); return hashPass(p); };
+type Ctx = { req: IncomingMessage; res: ServerResponse; q: URLSearchParams; p: string[]; body: any; me: Me };
+/** The last part says who may use it: nobody signed in needed, admins, or people with that access. Left out, anyone signed in. */
+type Route = [method: string, path: RegExp, run: (c: Ctx) => unknown, need?: 'open' | 'admin' | Access];
 
 const letter = () => { const f = path.join(DATA, 'letter.txt'); return fs.existsSync(f) ? fs.readFileSync(f, 'utf8').trim() : ''; };
 const takeFor = (fileId: string) => getItem('take', `take-${fileId}`);
@@ -67,16 +30,19 @@ const review = (id: string) => {
   return { fingerprint: pub.fingerprint(p), problems: pub.problems(p), reminders: pub.reminders(p), attempt: pub.live(id) ?? null, canPublish: ig.status().can.publish, username: ig.account()?.username ?? '' };
 };
 
+const FACE = path.join(DATA, 'ig', 'profile.jpg');
+const NOT_YOURS = 'You don’t have access to this. An admin can switch it on under Team.', MONEY_TASKS = ['contract', 'inquiry', 'dealreply'];
+/** A contract's pages are as private as the contract. */
+const lockedFile = (me: Me, id: string) => !people.allowed(me, 'money') && allItems('contract').some((c) => c.fileIds.includes(id));
+
 const routes: Route[] = [
-  ['GET', /^\/api\/me$/, ({ req }) => ({ signedIn: signedIn(req), ready: !!getSetting('passcode') }), 'open'],
+  ['GET', /^\/api\/me$/, ({ req, res }) => { const me = people.whoIs(req); if (me) people.extend(req, res); return { me, photo: fs.existsSync(FACE) }; }, 'open'],
+  // The one picture shown before signing in: her Instagram profile photo, which is public there too.
+  ['GET', /^\/api\/photo$/, ({ req, res }) => files.serve(req, res, FACE, 'image/jpeg'), 'open'],
   ['GET', /^\/api\/health$/, () => { one('SELECT 1'); return { ok: true, build: process.env.BUILD || 'local' }; }, 'open'],
-  ['POST', /^\/api\/setup$/, ({ req, res, body }) => {
-    const next = newPass(body.passcode), want = getSetting('invite');
-    guard(req, () => !!want && typeof body.invite === 'string' && sha(body.invite) === want, 'This link has already been used. Sign in with your passcode.');
-    setSetting('passcode', next); delSetting('invite'); fs.rmSync(path.join(DATA, 'invite.txt'), { force: true }); run('DELETE FROM sessions');
-    startSession(res); return { ok: true };
-  }, 'open'],
-  ['POST', /^\/api\/login$/, ({ req, res, body }) => { guard(req, () => passOk(body.passcode), 'That passcode is not right. Try again.'); startSession(res); return { ok: true }; }, 'open'],
+  ['POST', /^\/api\/login$/, ({ req, res, body }) => people.login(req, res, body), 'open'],
+  ['POST', /^\/api\/invite$/, ({ req, body }) => people.readLink(req, body), 'open'],
+  ['POST', /^\/api\/join$/, ({ req, res, body }) => people.join(req, res, body), 'open'],
   ['GET', /^\/api\/kit$/, () => {
     const k = getItem('kit', 'kit');
     if (!k?.published) throw new Problem(404, 'Not published');
@@ -85,14 +51,19 @@ const routes: Route[] = [
   }, 'open'],
   ['GET', /^\/api\/instagram\/callback$/, async ({ res, q }) => { const r = await ig.callback(q); res.writeHead(302, { Location: `/#/profile/settings/${r}` }); res.end(); }, 'open'],
 
-  ['POST', /^\/api\/logout$/, ({ req, res }) => { run('DELETE FROM sessions WHERE hash = ?', sha(cookieOf(req)!)); res.setHeader('Set-Cookie', cookie('', 0)); return { ok: true }; }],
-  ['POST', /^\/api\/passcode$/, ({ req, res, body }) => { const next = newPass(body.next); guard(req, () => passOk(body.current), 'Your current passcode is not right.'); setSetting('passcode', next); run('DELETE FROM sessions'); startSession(res); return { ok: true }; }],
-  ['POST', /^\/api\/sync$/, ({ body }) => { if (!Array.isArray(body.changes) || body.changes.length > 5000) throw new Problem(400, 'Bad request'); return { ...sync(body.since, body.changes), letter: letter() }; }],
+  ['POST', /^\/api\/logout$/, ({ req, res }) => people.logout(req, res)],
+  ['POST', /^\/api\/password$/, ({ req, res, me, body }) => people.changePassword(req, res, me, body)],
+  ['GET', /^\/api\/team$/, () => people.team(), 'admin'],
+  ['POST', /^\/api\/team$/, ({ body }) => people.invite(body), 'admin'],
+  ['POST', /^\/api\/team\/([\w-]+)$/, ({ me, p, body }) => people.change(me, p[0], body), 'admin'],
+  ['POST', /^\/api\/team\/([\w-]+)\/link$/, ({ p }) => people.relink(p[0]), 'admin'],
+  ['DELETE', /^\/api\/team\/([\w-]+)$/, ({ me, p }) => people.removePerson(me, p[0]), 'admin'],
+  ['POST', /^\/api\/sync$/, ({ me, body }) => { if (!Array.isArray(body.changes) || body.changes.length > 5000) throw new Problem(400, 'Bad request'); return { ...sync(body.since, body.changes, hiddenKinds(me)), me, letter: me.owner ? letter() : '' }; }],
 
   ['GET', /^\/api\/versions\/([\w-]+)$/, ({ p }) => all('SELECT id, at, note, data FROM versions WHERE project_id = ? ORDER BY id DESC', p[0]).map((v) => ({ ...v, data: JSON.parse(v.data) }))],
   ['POST', /^\/api\/versions\/([\w-]+)$/, ({ p, body }) => { keepVersion(p[0], String(body.note ?? '')); return { ok: true }; }],
 
-  ['GET', /^\/api\/files$/, () => ({ files: files.allFiles().map(files.view), used: files.stored(), max: MAX_STORAGE })],
+  ['GET', /^\/api\/files$/, ({ me }) => ({ files: files.allFiles().filter((f) => !lockedFile(me, f.id)).map(files.view), used: files.stored(), max: MAX_STORAGE })],
   ['POST', /^\/api\/files$/, ({ body }) => files.begin(body.name, body.size)],
   ['GET', /^\/api\/files\/([\w-]+)$/, ({ p }) => files.view(files.need(p[0]))],
   ['PUT', /^\/api\/files\/([\w-]+)$/, async ({ req, p, q }) => { const f = await files.append(req, p[0], Number(q.get('offset'))); if (f.status === 'processing' && f.type !== 'image') autoTranscribe(f.id); return files.view(f); }],
@@ -117,55 +88,55 @@ const routes: Route[] = [
   }],
   ['GET', /^\/api\/jobs\/([\w-]+)$/, ({ p }) => getJob(p[0]) ?? { status: 'failed', error: 'That job is gone.' }],
 
-  ['POST', /^\/api\/ai\/(\w+)$/, ({ p, body }) => { if (!Object.hasOwn(tasks, p[0])) throw new Problem(404, 'Not found'); return tasks[p[0]]({ id: typeof body.id === 'string' ? body.id : undefined, text: typeof body.text === 'string' ? body.text.slice(0, 20_000) : undefined }); }],
+  ['POST', /^\/api\/ai\/(\w+)$/, ({ me, p, body }) => { if (!Object.hasOwn(tasks, p[0])) throw new Problem(404, 'Not found'); if (MONEY_TASKS.includes(p[0]) && !people.allowed(me, 'money')) throw new Problem(403, NOT_YOURS); return tasks[p[0]]({ id: typeof body.id === 'string' ? body.id : undefined, text: typeof body.text === 'string' ? body.text.slice(0, 20_000) : undefined }); }],
   ['GET', /^\/api\/usage$/, () => ({ ...usage(), voice: voice().known, storage: { used: files.stored(), max: MAX_STORAGE } })],
-  ['POST', /^\/api\/limits$/, ({ body }) => { setLimits(body); return usage(); }],
+  ['POST', /^\/api\/limits$/, ({ body }) => { setLimits(body); return usage(); }, 'admin'],
 
-  ['GET', /^\/api\/agents$/, () => agents.list()],
-  ['POST', /^\/api\/agents\/(\w+)$/, ({ p, body }) => { agents.setOn(p[0], !!body.on); return agents.list(); }],
-  ['POST', /^\/api\/agents\/(\w+)\/run$/, ({ p }) => ({ job: agents.start(p[0]) })],
-  ['POST', /^\/api\/chat$/, ({ body }) => agents.chat(body.messages)],
+  ['GET', /^\/api\/agents$/, () => agents.list(), 'agents'],
+  ['POST', /^\/api\/agents\/(\w+)$/, ({ p, body }) => { agents.setOn(p[0], !!body.on); return agents.list(); }, 'agents'],
+  ['POST', /^\/api\/agents\/(\w+)\/run$/, ({ p }) => ({ job: agents.start(p[0]) }), 'agents'],
+  ['POST', /^\/api\/chat$/, ({ body }) => agents.chat(body.messages), 'agents'],
 
   ['GET', /^\/api\/results$/, () => ({ posts: posts(), instagram: ig.status(), fresh: ig.library().filter((m) => m.isNew && !posts().some((p) => p.igMediaId === m.id && p.projectId)).map((m) => ({ id: m.id, type: m.type })), winners: more.doingWell() })],
   ['POST', /^\/api\/memo$/, () => ({ job: once('memo', 'memo') })],
 
   ['GET', /^\/api\/instagram$/, () => ({ ...ig.status(), job: latest('ig-import', 'instagram') ?? null })],
-  ['POST', /^\/api\/instagram\/connect$/, () => ({ url: ig.connectUrl() })],
-  ['POST', /^\/api\/instagram\/disconnect$/, () => { ig.disconnect(); return ig.status(); }],
+  ['POST', /^\/api\/instagram\/connect$/, () => ({ url: ig.connectUrl() }), 'admin'],
+  ['POST', /^\/api\/instagram\/disconnect$/, () => { ig.disconnect(); return ig.status(); }, 'admin'],
   ['POST', /^\/api\/instagram\/import$/, () => { if (!ig.account()) throw new Problem(409, 'Connect Instagram first.'); return { job: once('ig-import', 'instagram') }; }],
   ['GET', /^\/api\/instagram\/thumb\/(\d+)$/, ({ req, res, p }) => files.serve(req, res, path.join(DATA, 'ig', `${p[0]}.jpg`), 'image/jpeg')],
-  ['GET', /^\/api\/instagram\/picture$/, ({ req, res }) => files.serve(req, res, path.join(DATA, 'ig', 'profile.jpg'), 'image/jpeg')],
+  ['GET', /^\/api\/instagram\/picture$/, ({ req, res }) => files.serve(req, res, FACE, 'image/jpeg')],
   ['GET', /^\/api\/instagram\/overview$/, () => social.overview()],
   ['GET', /^\/api\/instagram\/posts$/, () => ig.library()],
   ['POST', /^\/api\/instagram\/refresh$/, () => social.refresh()],
-  ['POST', /^\/api\/instagram\/posts\/(\d+)\/comments$/, async ({ p, body }) => { await ig.allowComments(p[0], body.on === true); return { ok: true }; }],
-  ['GET', /^\/api\/instagram\/mentions$/, () => social.mentions()],
-  ['POST', /^\/api\/instagram\/mentions\/([\w-]+)\/reply$/, async ({ p, body }) => { await social.replyToMention(p[0], body.message); return { ok: true }; }],
-  ['GET', /^\/api\/instagram\/messages$/, () => social.threads()],
-  ['POST', /^\/api\/instagram\/messages\/(\w+)$/, async ({ p, body }) => { await social.sendMessage(p[0], body.message); return { ok: true }; }],
+  ['POST', /^\/api\/instagram\/posts\/(\d+)\/comments$/, async ({ p, body }) => { await ig.allowComments(p[0], body.on === true); return { ok: true }; }, 'inbox'],
+  ['GET', /^\/api\/instagram\/mentions$/, () => social.mentions(), 'inbox'],
+  ['POST', /^\/api\/instagram\/mentions\/([\w-]+)\/reply$/, async ({ p, body }) => { await social.replyToMention(p[0], body.message); return { ok: true }; }, 'inbox'],
+  ['GET', /^\/api\/instagram\/messages$/, () => social.threads(), 'inbox'],
+  ['POST', /^\/api\/instagram\/messages\/(\w+)$/, async ({ p, body }) => { await social.sendMessage(p[0], body.message); return { ok: true }; }, 'inbox'],
   ['GET', /^\/api\/instagram\/webhook$/, ({ res, q }) => { const say = social.verifyHook(q); res.writeHead(say === null ? 403 : 200, { 'Content-Type': 'text/plain' }); res.end(say ?? ''); }, 'open'],
-  ['GET', /^\/api\/comments$/, () => ig.listComments()],
-  ['POST', /^\/api\/comments\/sort$/, () => more.sortComments()],
-  ['POST', /^\/api\/comments\/(\w+)\/private$/, async ({ p, body }) => { await more.answerPrivately(p[0], body.message); return { ok: true }; }],
-  ['POST', /^\/api\/instagram\/posts\/(\d+)\/write$/, async ({ p, body }) => { await more.commentOn(p[0], body.message); return { ok: true }; }],
-  ['GET', /^\/api\/instagram\/people$/, () => more.people()],
+  ['GET', /^\/api\/comments$/, () => ig.listComments(), 'inbox'],
+  ['POST', /^\/api\/comments\/sort$/, () => more.sortComments(), 'inbox'],
+  ['POST', /^\/api\/comments\/(\w+)\/private$/, async ({ p, body }) => { await more.answerPrivately(p[0], body.message); return { ok: true }; }, 'inbox'],
+  ['POST', /^\/api\/instagram\/posts\/(\d+)\/write$/, async ({ p, body }) => { await more.commentOn(p[0], body.message); return { ok: true }; }, 'inbox'],
+  ['GET', /^\/api\/instagram\/people$/, () => more.people(), 'inbox'],
   ['POST', /^\/api\/instagram\/openings$/, () => more.readOpenings()],
-  ['GET', /^\/api\/reminders$/, () => more.devices()],
-  ['POST', /^\/api\/reminders$/, ({ body }) => more.addDevice(body)],
-  ['POST', /^\/api\/reminders\/test$/, () => more.testPush()],
-  ['DELETE', /^\/api\/reminders\/(\w+)$/, ({ p }) => more.dropDevice(p[0])],
-  ['GET', /^\/api\/calendar$/, () => ({ url: `${PUBLIC_URL}/api/calendar/${more.calendarToken()}.ics`, online: SECURE })],
-  ['POST', /^\/api\/calendar$/, () => ({ url: `${PUBLIC_URL}/api/calendar/${more.calendarToken(true)}.ics`, online: SECURE })],
+  ['GET', /^\/api\/reminders$/, () => more.devices(), 'admin'],
+  ['POST', /^\/api\/reminders$/, ({ me, body }) => more.addDevice(body, me.id), 'admin'],
+  ['POST', /^\/api\/reminders\/test$/, () => more.testPush(), 'admin'],
+  ['DELETE', /^\/api\/reminders\/(\w+)$/, ({ p }) => more.dropDevice(p[0]), 'admin'],
+  ['GET', /^\/api\/calendar$/, () => ({ url: `${PUBLIC_URL}/api/calendar/${more.calendarToken()}.ics`, online: SECURE }), 'admin'],
+  ['POST', /^\/api\/calendar$/, () => ({ url: `${PUBLIC_URL}/api/calendar/${more.calendarToken(true)}.ics`, online: SECURE }), 'admin'],
   ['GET', /^\/api\/calendar\/([\w-]+)\.ics$/, ({ res, p }) => { if (!more.checkCalendarToken(p[0])) throw new Problem(404, 'Not found'); res.writeHead(200, { 'Content-Type': 'text/calendar; charset=utf-8', 'Cache-Control': 'no-store', 'Content-Disposition': 'inline; filename="avnis-studio.ics"' }); res.end(more.calendar()); }, 'open'],
-  ['POST', /^\/api\/comments\/(\w+)\/hide$/, async ({ p, body }) => { await ig.hide(p[0], body.hidden === true); return { ok: true }; }],
-  ['DELETE', /^\/api\/comments\/(\w+)$/, async ({ p }) => { await ig.removeComment(p[0]); return { ok: true }; }],
-  ['POST', /^\/api\/comments\/refresh$/, () => ig.comments()],
-  ['POST', /^\/api\/comments\/(\w+)\/reply$/, async ({ p, body }) => { await ig.reply(p[0], String(body.message ?? '')); return { ok: true }; }],
+  ['POST', /^\/api\/comments\/(\w+)\/hide$/, async ({ p, body }) => { await ig.hide(p[0], body.hidden === true); return { ok: true }; }, 'inbox'],
+  ['DELETE', /^\/api\/comments\/(\w+)$/, async ({ p }) => { await ig.removeComment(p[0]); return { ok: true }; }, 'inbox'],
+  ['POST', /^\/api\/comments\/refresh$/, () => ig.comments(), 'inbox'],
+  ['POST', /^\/api\/comments\/(\w+)\/reply$/, async ({ p, body }) => { await ig.reply(p[0], String(body.message ?? '')); return { ok: true }; }, 'inbox'],
 
   ['GET', /^\/api\/publish$/, () => pub.attempts()],
   ['GET', /^\/api\/publish\/([\w-]+)$/, ({ p }) => review(p[0])],
-  ['POST', /^\/api\/publish\/([\w-]+)$/, ({ p, body }) => pub.approve(p[0], body.fingerprint, body.when === 'now' ? 'now' : 'scheduled')],
-  ['DELETE', /^\/api\/publish\/([\w-]+)$/, ({ p }) => { pub.withdraw(p[0]); return { ok: true }; }],
+  ['POST', /^\/api\/publish\/([\w-]+)$/, ({ me, p, body }) => pub.approve(p[0], body.fingerprint, body.when === 'now' ? 'now' : 'scheduled', me.name), 'post'],
+  ['DELETE', /^\/api\/publish\/([\w-]+)$/, ({ p }) => { pub.withdraw(p[0]); return { ok: true }; }, 'post'],
 
   ['GET', /^\/api\/export$/, ({ res, q }) => {
     const zip = new ZipFile(), add = (name: string, data: unknown) => zip.addBuffer(Buffer.from(JSON.stringify(data, null, 2)), name);
@@ -179,16 +150,16 @@ const routes: Route[] = [
     zip.end();
     res.writeHead(200, { 'Content-Type': 'application/zip', 'Content-Disposition': `attachment; filename="avni-${new Date().toISOString().slice(0, 10)}.zip"` });
     (zip.outputStream as NodeJS.ReadableStream).pipe(res);
-  }],
-  ['POST', /^\/api\/erase$/, ({ req, body }) => {
-    guard(req, () => passOk(body.passcode), 'That passcode is not right. Nothing was deleted.');
+  }, 'admin'],
+  ['POST', /^\/api\/erase$/, ({ req, me, body }) => { // accounts stay, so people can still sign in
+    people.confirm(req, me, body.password, 'That password is not right. Nothing was deleted.');
     for (const f of files.allFiles()) files.erase(f.id);
     ig.disconnect(); ig.forget(); for (const k of ['agents', 'ig_owner', 'ig_test', 'calendar', 'vapid', 'sort_auto']) delSetting(k); db.exec('DELETE FROM push_devices; DELETE FROM told');
     tx(() => { for (const t of ['items', 'versions', 'files', 'jobs', 'ai_usage', 'publish_attempts']) run(`DELETE FROM ${t}`); });
     for (const d of ['ig', 'backups', 'letter.txt']) fs.rmSync(path.join(DATA, d), { recursive: true, force: true });
     db.exec('VACUUM; PRAGMA wal_checkpoint(TRUNCATE)');
     return { ok: true };
-  }],
+  }, 'admin'],
 ];
 
 /** Meta's notifications carry no cookie, only a signature over the exact bytes. */
@@ -199,7 +170,7 @@ async function notified(req: IncomingMessage, res: ServerResponse) {
   res.writeHead(ok ? 200 : 403, { 'Content-Type': 'text/plain' }); res.end(ok ? 'ok' : '');
 }
 async function readJson(req: IncomingMessage) {
-  // Only our own pages can send JSON or PUT here with her cookie.
+  // Only our own pages can send JSON or PUT here with someone's cookie.
   if (!/^application\/json/.test(req.headers['content-type'] ?? '')) throw new Problem(415, 'Bad request');
   const parts: Buffer[] = [];
   let size = 0;
@@ -234,9 +205,14 @@ export const server = http.createServer(async (req, res) => {
     if (route === '/api/instagram/webhook' && method === 'POST') return await notified(req, res);
     const hit = routes.find((r) => r[0] === method && r[1].test(route));
     if (!hit) throw new Problem(404, 'Not found');
-    if (hit[3] !== 'open' && !signedIn(req)) throw new Problem(401, 'Sign in again.');
+    const me = hit[3] === 'open' ? null : people.whoIs(req), p = hit[1].exec(route)!.slice(1);
+    if (hit[3] !== 'open') {
+      if (!me) throw new Problem(401, 'Sign in again.');
+      if (hit[3] && !people.allowed(me, hit[3])) throw new Problem(403, NOT_YOURS);
+      if (route.startsWith('/api/files/') && lockedFile(me, p[0])) throw new Problem(403, NOT_YOURS);
+    }
     if (method === 'DELETE' && req.headers['x-avni'] !== '1') throw new Problem(400, 'Bad request');
-    const out = await hit[2]({ req, res, q: url.searchParams, p: hit[1].exec(route)!.slice(1), body: method === 'POST' ? await readJson(req) : null });
+    const out = await hit[2]({ req, res, q: url.searchParams, p, me: me!, body: method === 'POST' ? await readJson(req) : null });
     if (!res.headersSent) send(res, 200, out);
   } catch (e) {
     if (!(e instanceof Problem) && !(e instanceof URIError)) console.error(plain(e), e instanceof Error ? e.stack?.split('\n')[1] : '');

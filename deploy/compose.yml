@@ -1,4 +1,4 @@
-# What runs on the server, in /srv/avni next to .env and seed.json. The image comes from .github/workflows/ci-cd.yml.
+# What runs on the server, in /srv/avni next to .env, seed.json and seed.admins.json. The image comes from .github/workflows/ci-cd.yml.
 name: avni
 services:
   avni:
@@ -13,7 +13,9 @@ services:
     environment: { DATA_DIR: /data, HOST: 0.0.0.0, PORT: "4170" }
     volumes:
       - avni-data:/data
-      - ./seed.json:/app/seed.json:ro   # private, so it isn't in the image
+      # Private, so they aren't in the image. The admins file must belong to user 1000, who runs the app.
+      - ./seed.json:/app/seed.json:ro
+      - ./seed.admins.json:/app/seed.admins.json:ro
     networks:
       default: {}
       mp098: { aliases: [avni] }        # the shared Caddy reaches it as avni:4170
