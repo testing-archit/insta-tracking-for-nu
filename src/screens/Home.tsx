@@ -1,7 +1,8 @@
+import { can } from '../../shared/access';
 import { useEffect, useState } from 'react';
 import { Head, useApp } from '../App';
 import { nextStep, useDiary } from '../plan';
-import { addDays, create, flush, fromIso, iso, long, remove, rupees, save, savePrefs, today, useAll, useLetter, usePrefs, when } from '../store';
+import { addDays, create, flush, fromIso, iso, long, remove, rupees, save, savePrefs, today, useAll, useLetter, useMe, usePrefs, when } from '../store';
 import { amount } from '../../shared/constants';
 import { Columns, Stats } from '../charts';
 import { Icon } from '../icons';
@@ -19,7 +20,7 @@ export const Letter = ({ text, onClose }: { text: string; onClose: () => void })
 export function Home() {
   const { edit, go, make } = useApp();
   const [text, setText] = useState(''), [reading, setReading] = useState(false);
-  const letter = useLetter(), prefs = usePrefs(), events = useDiary(), projects = useAll('project'), todos = useAll('todo'), concepts = useAll('concept'), deals = useAll('deal'), results = useResults(), fresh = results.data?.fresh ?? [], ahead = results.data?.winners ?? [], nudges = workload(events.filter((e) => !e.sample && e.type !== 'posted'), today()), soon = KEY_DATES.filter((k) => k.date >= today() && k.date <= addDays(today(), 14)).sort((a, b) => a.date.localeCompare(b.date))[0], offers = useWaiting(), dos = useReport('dos').find((r) => Date.now() - fromIso(r.day).getTime() < 14 * 864e5);
+  const me = useMe(), letter = useLetter(), prefs = usePrefs(), events = useDiary(), projects = useAll('project'), todos = useAll('todo'), concepts = useAll('concept'), deals = useAll('deal'), results = useResults(), fresh = results.data?.fresh ?? [], ahead = results.data?.winners ?? [], nudges = workload(events.filter((e) => !e.sample && e.type !== 'posted'), today()), soon = KEY_DATES.filter((k) => k.date >= today() && k.date <= addDays(today(), 14)).sort((a, b) => a.date.localeCompare(b.date))[0], offers = useWaiting(), dos = useReport('dos').find((r) => Date.now() - fromIso(r.day).getTime() < 14 * 864e5);
   const now = today(), d = fromIso(now), monday = addDays(iso(d), -((d.getDay() + 6) % 7)), days = Array.from({ length: 7 }, (_, i) => addDays(monday, i));
   const [day, setDay] = useState(now);
   const late = events.filter((e) => e.date < now && e.type !== 'posted'), [next, ...rest] = events.filter((e) => e.date >= now && e.type !== 'posted').sort((a, b) => (a.date + a.time).localeCompare(b.date + b.time)), after = rest.slice(0, 3), ideas = useAll('idea');
@@ -44,15 +45,15 @@ export function Home() {
   const ig = useOverview().data, live = !!ig?.connected && !!ig.stats, mine = results.posts.filter((p) => p.igMediaId);
   return (
     <>
-      <Head title={`${greeting()}, Avni`} action={<button className="btn solid" onClick={() => make('project', { stage: 'Planning' })}>New project</button>}>{long(now)}</Head>
+      <Head title={`${greeting()}, ${me?.name.split(' ')[0] ?? ''}`} action={<button className="btn solid" onClick={() => make('project', { stage: 'Planning' })}>New project</button>}>{long(now)}</Head>
       {reading ? <Letter text={letter} onClose={() => { setReading(false); savePrefs({ letterOpened: true }); }} /> : letter && !prefs.letterOpened && <section className="notice"><p>There’s a letter for you.</p><button className="btn solid" onClick={() => setReading(true)}>Open it</button></section>}
-      {!prefs.igLater && <ConnectCard onLater={() => { savePrefs({ igLater: true }); toast('You can connect any time from Profile, Settings'); }} />}
-      {live && <div className="bento"><Hero o={ig!} posts={mine} /><section className="panel up-next s4">{upNext}{ig!.can.comments && <Answer />}</section><Small o={ig!} /><Latest posts={mine} n={8} span={8} /><Moved o={ig!} /><Watchers o={ig!} span={3} /><Formats o={ig!} span={3} /><Online o={ig!} span={3} /><Places o={ig!} by="city" title="Cities" span={3} /></div>}
+      {!prefs.igLater && can(me, 'admin') && <ConnectCard onLater={() => { savePrefs({ igLater: true }); toast('You can connect any time from Profile, Settings'); }} />}
+      {live && <div className="bento"><Hero o={ig!} posts={mine} /><section className="panel up-next s4">{upNext}{ig!.can.comments && can(me, 'inbox') && <Answer />}</section><Small o={ig!} /><Latest posts={mine} n={8} span={8} /><Moved o={ig!} /><Watchers o={ig!} span={3} /><Formats o={ig!} span={3} /><Online o={ig!} span={3} /><Places o={ig!} by="city" title="Cities" span={3} /></div>}
       <Stats items={[
         { name: 'Posted this week', value: String(posts.filter((e) => e.type === 'posted').length), note: posts.some((e) => e.type === 'post') ? `${posts.filter((e) => e.type === 'post').length} more planned` : 'nothing else planned', icon: 'sent', href: '#/calendar/calendar' },
         { name: 'In progress', value: String(open.length), note: open.length === 1 ? 'project' : 'projects', icon: 'content', href: '#/content/projects' },
         { name: 'Ideas', value: String(ideas.length), note: waiting ? `${waiting} new to review` : 'saved', icon: 'idea', href: '#/content/ideas' },
-        { name: 'Owed to you', value: rupees(owed), note: overdue ? `${rupees(overdue)} late` : 'nothing late', icon: 'rupee', href: '#/brands/deals' },
+        ...(!can(me, 'money') ? [] : [{ name: 'Owed to you', value: rupees(owed), note: overdue ? `${rupees(overdue)} late` : 'nothing late', icon: 'rupee' as const, href: '#/brands/deals' }]),
       ]} />
       <div className={`dash${live ? ' live' : ''}`}>
         {!live && <section className="views"><div className="section-head"><h2>Views on recent posts</h2><button className="btn small quiet" onClick={() => go('insights/results')}>Open insights</button></div>

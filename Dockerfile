@@ -14,7 +14,7 @@ COPY --from=build /app/dist ./dist
 COPY --from=build /app/node_modules ./node_modules
 COPY server ./server
 COPY shared ./shared
-COPY package.json seed*.json ./
+COPY --chown=node:node package.json seed*.json ./
 RUN mkdir /data && chown node:node /data
 USER node
 VOLUME /data

@@ -6,7 +6,7 @@
 |---|---|---|
 | Next.js | Vite, React, TypeScript; one Node 24 server that runs TypeScript directly | It is a private app that must work offline, so there is nothing to render on a server. One process is easier to run on a small VM. |
 | PostgreSQL | SQLite built into Node, with numbered migrations in `server/migrations` | One person uses it. The whole database is one file to back up or move. All queries are in `server/`, so moving to Postgres stays possible. |
-| Managed auth | A one-time invite link, then a passcode (scrypt, lockout, HttpOnly cookie) | One user, and no third party holding the account. |
+| Managed auth | Own accounts: email and password (scrypt, lockout, HttpOnly cookie), one-time invite links, admins and members with four access switches | A small team, and no third party holding the accounts. No email service, so admins send the links themselves. |
 | Object storage | Private folder on the server, with a storage limit | Nothing extra to pay for. `server/files.ts` is the only file to change for a bucket. |
 | Queue service | Jobs table in SQLite, two lanes (posting, everything else) | Survives restarts without another service. |
 

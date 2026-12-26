@@ -1,7 +1,9 @@
 import { useEffect, useState } from 'react';
-import { Head } from '../App';
+import { can, type Me } from '../../shared/access';
+import { Head, initials } from '../App';
+import { Password } from './SignIn';
 import { get, mb, post, useGet } from '../api';
-import { ago, clearSamples, forget, fromIso, loadSamples, save, savePrefs, sync, today, useItem, useLetter, usePrefs, useUnsent, type Kit } from '../store';
+import { ago, clearSamples, forget, fromIso, loadSamples, save, savePrefs, sync, today, useItem, useLetter, useMe, usePrefs, useUnsent, type Kit } from '../store';
 import { CalendarLink, Reminders } from '../reminders';
 import { copy, Field, Sheet, Switch, Tabs, toast } from '../ui';
 import { Setup, useConnect } from '../instagram';
@@ -9,8 +11,13 @@ import { useResults, type Ig } from './Insights';
 import { offerRows, useOverview } from './Pulse';
 import { Letter } from './Home';
 
-const tabs = (at: string) => <div className="noprint"><Tabs base="profile" at={at} items={[['kit', 'Media kit'], ['voice', 'My voice'], ['settings', 'Settings']]} /></div>;
-export function Profile({ route }: { route: string[] }) { return route[1] === 'voice' ? <VoicePage /> : route[1] === 'settings' ? <Settings result={route[2]} /> : <KitScreen />; }
+const pages = (me: Me | null) => ([['kit', 'Media kit', can(me, 'money')], ['voice', 'My voice', true], ['account', 'Your account', true], ['settings', 'Settings', can(me, 'admin')]] as [string, string, boolean][]).filter((x) => x[2]).map(([a, b]): [string, string] => [a, b]);
+function ProfileTabs({ at }: { at: string }) { return <div className="noprint"><Tabs base="profile" at={at} items={pages(useMe())} /></div>; }
+const tabs = (at: string) => <ProfileTabs at={at} />;
+export function Profile({ route }: { route: string[] }) {
+  const open = pages(useMe()).map((x) => x[0]), at = open.includes(route[1]) ? route[1] : open.includes('kit') ? 'kit' : 'account';
+  return at === 'voice' ? <VoicePage /> : at === 'settings' ? <Settings result={route[2]} /> : at === 'account' ? <AccountPage /> : <KitScreen />;
+}
 
 type View = Pick<Kit, 'name' | 'handle' | 'city' | 'bio' | 'about' | 'email' | 'photo' | 'stats' | 'statsDate' | 'work' | 'rates'>;
 function KitView({ k }: { k: View }) {
@@ -72,18 +79,25 @@ function VoicePage() {
 interface Usage { limits: { budget: number; transcribeBudget: number; off: string[] }; written: number; heard: number; names: Record<string, string>; features: { feature: string; uses: number; usd: number }[]; writer: { name: string; model: string; ready: boolean }; listener: { name: string; ready: boolean }; rates: { at: number; date: string; source: string; inr: Record<string, number> } | null }
 const RESULT: Record<string, string> = { none: 'No Instagram account was shared. Check that it’s a creator or business account, then try again and select it.', several: 'More than one Instagram account was shared. Connect again and choose just one.', connected: 'Instagram is connected. Your posts are being brought in.', declined: 'You chose not to connect. Nothing changed.', expired: 'That link had expired. Start the connection again.', failed: 'Instagram didn’t finish connecting. Try again in a minute.' };
 function Settings({ result }: { result?: string }) {
-  const letter = useLetter(), prefs = usePrefs(), unsent = useUnsent(), [reading, setReading] = useState(false), [pass, setPass] = useState({ current: '', next: '' }), [erase, setErase] = useState<string | null>(null);
+  const prefs = usePrefs(), [erase, setErase] = useState<string | null>(null);
   const run = async (f: () => Promise<unknown>) => { try { await f(); } catch (e) { toast((e as Error).message); } };
   return <><Head>Connections, spending and your data.</Head>{tabs('settings')}{result && RESULT[result] && <p className="offline" role="status">{RESULT[result]}</p>}
     <div className="settings"><Instagram /><Reminders /><CalendarLink /><Spending />
     <section><h2>Your data</h2><p className="lead">Everything here is yours. Take a copy whenever you like.</p><div className="actions"><a className="btn" href="/api/export">Download my writing and records</a><a className="btn" href="/api/export?files">Download everything with files</a></div>
       <p className="hint">A backup of your writing is made every night and kept for 14 days. Recordings aren’t in it, so keep your originals.</p>
-      {erase === null ? <button className="btn quiet" onClick={() => setErase('')}>Delete everything</button> : <div className="notes"><p><strong>This deletes every idea, project, recording, deal, backup and connection for good.</strong> Download a copy first if you might want it.</p><Field label="Type your passcode to confirm" type="password" value={erase} onChange={setErase} /><div className="actions"><button className="btn" disabled={!erase} onClick={() => run(async () => { await post('/api/erase', { passcode: erase }); forget(); location.href = '/'; })}>Delete everything for good</button><button className="btn solid" onClick={() => setErase(null)}>Keep it all</button></div></div>}</section>
-    <section><h2>This app</h2><Switch label="Show sample content" hint="Made-up ideas and posts, always marked as samples" on={prefs.samples === 'on'} onChange={(on) => (on ? void loadSamples() : clearSamples())} />
+      {erase === null ? <button className="btn quiet" onClick={() => setErase('')}>Delete everything</button> : <div className="notes"><p><strong>This deletes every idea, project, recording, deal, backup and connection for good, for everyone on the team.</strong> People keep their accounts. Download a copy first if you might want it.</p><Password label="Type your password to confirm" value={erase} onChange={setErase} /><div className="actions"><button className="btn" disabled={!erase} onClick={() => run(async () => { await post('/api/erase', { password: erase }); forget(); location.href = '/'; })}>Delete everything for good</button><button className="btn solid" onClick={() => setErase(null)}>Keep it all</button></div></div>}</section>
+    <section><h2>This app</h2><Switch label="Show sample content" hint="Made-up ideas and posts, always marked as samples" on={prefs.samples === 'on'} onChange={(on) => (on ? void loadSamples() : clearSamples())} /></section></div></>;
+}
+function AccountPage() {
+  const me = useMe(), letter = useLetter(), prefs = usePrefs(), unsent = useUnsent(), [reading, setReading] = useState(false), [current, setCurrent] = useState(''), [next, setNext] = useState('');
+  const run = async (f: () => Promise<unknown>) => { try { await f(); } catch (e) { toast((e as Error).message); } };
+  if (!me) return null;
+  return <><Head>How you sign in.</Head>{tabs('account')}<div className="settings">
+    <section><h2>You</h2><div className="person big"><i aria-hidden="true" className={me.role}>{initials(me.name)}</i><span><b>{me.name}</b><small>{me.email}</small><small>{me.role === 'admin' ? 'Admin' : 'Team member'}</small></span></div>
       {letter && prefs.letterOpened && (reading ? <Letter text={letter} onClose={() => setReading(false)} /> : <p><button className="btn" onClick={() => setReading(true)}>Read your letter again</button></p>)}
-      <details><summary>Put it on your phone</summary><p>On iPhone, open this page in Safari, tap Share, then Add to Home Screen. On Android, open it in Chrome and choose Install app. You’ll enter your passcode once more.</p></details>
-      <details><summary>Change passcode</summary><Field label="Current passcode" type="password" value={pass.current} onChange={(current) => setPass({ ...pass, current })} /><Field label="New passcode" type="password" value={pass.next} onChange={(next) => setPass({ ...pass, next })} hint="At least 6 characters. Other devices will need to sign in again." /><button className="btn" disabled={!pass.current || pass.next.length < 6} onClick={() => run(async () => { await post('/api/passcode', pass); setPass({ current: '', next: '' }); toast('Passcode changed'); })}>Change passcode</button></details>
-      <button className="btn" disabled={unsent > 0} onClick={() => run(async () => { await sync(); await post('/api/logout'); forget(); location.href = '/'; })}>Sign out</button>{unsent > 0 && <p className="hint">You can sign out once your latest changes have synced.</p>}</section></div></>;
+      <div className="actions"><button className="btn" disabled={unsent > 0} onClick={() => run(async () => { await sync(); await post('/api/logout'); forget(); location.href = '/'; })}>Sign out</button></div>{unsent > 0 && <p className="hint">You can sign out once your latest changes have synced.</p>}
+      <details><summary>Put it on your phone</summary><p>On iPhone, open this page in Safari, tap Share, then Add to Home Screen. On Android, open it in Chrome and choose Install app. You’ll sign in once more.</p></details></section>
+    <section><h2>Change password</h2><form onSubmit={(e) => { e.preventDefault(); void run(async () => { await post('/api/password', { current, next }); setCurrent(''); setNext(''); toast('Password changed'); }); }}><input type="text" autoComplete="username" value={me.email} readOnly hidden /><Password label="Current password" value={current} onChange={setCurrent} /><Password label="New password" fresh value={next} onChange={setNext} hint="At least 8 characters. Your other devices will need to sign in again." /><button className="btn solid" disabled={!current || next.length < 8}>Change password</button></form></section></div></>;
 }
 function Instagram() {
   const { connect, sheet } = useConnect(), { data: s, error, reload } = useGet<Ig & { job: { status: string; progress: number; error: string } | null }>('/api/instagram', (d) => ['queued', 'running'].includes(d.job?.status ?? '') && 2000);

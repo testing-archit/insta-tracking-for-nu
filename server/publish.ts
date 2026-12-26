@@ -56,7 +56,7 @@ export const moment = (date: string, time: string) => {
   const guess = Date.parse(`${date}T${time || '18:00'}:00Z`), local = Date.parse(new Date(guess).toLocaleString('sv-SE', { timeZone: TZ }).replace(' ', 'T') + 'Z');
   return guess - (local - guess);
 };
-export function approve(projectId: string, seen: unknown, when: 'now' | 'scheduled') {
+export function approve(projectId: string, seen: unknown, when: 'now' | 'scheduled', by = '') {
   const p = getItem('project', projectId);
   if (!p) throw new Problem(404, 'That project no longer exists.');
   if (!status().can.publish) throw new Problem(409, 'Posting from here needs Instagram connected. You can still post by hand.');
@@ -67,7 +67,7 @@ export function approve(projectId: string, seen: unknown, when: 'now' | 'schedul
   if (when === 'scheduled' && (!p.date || at < Date.now() + 60_000)) throw new Problem(400, 'Choose a date and time in the future.');
   const id = newId(), now = Date.now();
   try {
-    run('INSERT INTO publish_attempts (id, project_id, state, fingerprint, snapshot, run_at, log, created, updated) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)', id, projectId, 'approved', fingerprint(p), JSON.stringify({ title: p.title, ...content(p) }), at, JSON.stringify([{ at: now, text: when === 'now' ? 'Approved to post now' : 'Approved and scheduled' }]), now, now);
+    run('INSERT INTO publish_attempts (id, project_id, state, fingerprint, snapshot, run_at, log, created, updated) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)', id, projectId, 'approved', fingerprint(p), JSON.stringify({ title: p.title, ...content(p) }), at, JSON.stringify([{ at: now, text: `${when === 'now' ? 'Approved to post now' : 'Approved and scheduled'}${by ? ` by ${by}` : ''}` }]), now, now);
   } catch (e) { if (/UNIQUE/.test(String(e))) throw new Problem(409, 'This has already been approved or posted. Check the publishing log.'); throw e; }
   patchItem('project', projectId, { stage: 'Scheduled' });
   enqueue('publish', id, {}, at);
