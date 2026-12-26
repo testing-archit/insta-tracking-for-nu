@@ -5,7 +5,8 @@ import { ago, clearSamples, forget, fromIso, loadSamples, save, savePrefs, sync,
 import { CalendarLink, Reminders } from '../reminders';
 import { copy, Field, Sheet, Switch, Tabs, toast } from '../ui';
 import { Setup, useConnect } from '../instagram';
-import type { Ig } from './Insights';
+import { useResults, type Ig } from './Insights';
+import { offerRows, useOverview } from './Pulse';
 import { Letter } from './Home';
 
 const tabs = (at: string) => <div className="noprint"><Tabs base="profile" at={at} items={[['kit', 'Media kit'], ['voice', 'My voice'], ['settings', 'Settings']]} /></div>;
@@ -38,11 +39,13 @@ async function shrink(file: File): Promise<string> {
 }
 function KitScreen() {
   const k = useItem('kit', 'kit'), [editing, setEditing] = useState(false), ig = useGet<Ig>('/api/instagram'), link = `${location.origin}/kit`, set = (p: Partial<Kit>) => save('kit', 'kit', p), f = ig.data?.account?.followers;
+  const over = useOverview().data, results = useResults(), fresh = over?.connected && !results.sample ? offerRows(over, results.posts) : [];
   const shown = f == null ? '' : f.toLocaleString('en-IN'), stale = shown && k && k.stats.find((s) => s.label === 'Followers')?.value !== shown;
   return <><Head action={k && <button className="btn solid" onClick={() => setEditing(true)}>Edit media kit</button>}>Ready to send to brands.</Head>{tabs('kit')}
     {k ? <div className="cols"><KitView k={{ ...k, rates: k.rates.map((r) => (k.showRates ? r : { what: r.what })) }} />
       <section className="noprint"><h2>Share it</h2>
       <div className="noprint">{stale && <p className="offline">Instagram says you have {shown} followers. <button className="btn small" onClick={() => set({ stats: [{ label: 'Followers', value: shown }, ...k.stats.filter((s) => s.label !== 'Followers')], statsDate: today() })}>Update the kit</button></p>}
+        {fresh.length > 2 && k.stats.length < fresh.length && <p className="offline">Put your Instagram numbers on it: {fresh.slice(0, 8).map(([a]) => a.toLowerCase()).join(', ')}. <button className="btn small" onClick={() => { const old = k.stats, day = k.statsDate; set({ stats: fresh.map(([label, value]) => ({ label, value })), statsDate: today() }); toast('Numbers added. You can edit or remove any of them.', () => set({ stats: old, statsDate: day })); }}>Add them</button></p>}
         <div className="actions"><button className="btn" onClick={() => print()}>Save as PDF</button>{k.published && <button className="btn" onClick={() => copy(link, 'Link copied')}>Copy link for brands</button>}</div>
         <Switch label="Make my media kit public" hint={k.published ? `Anyone with the link can see it: ${link}` : 'Only you can see it now.'} on={k.published} onChange={(published) => set({ published })} /><Switch label="Show my rates on it" on={k.showRates} onChange={(showRates) => set({ showRates })} /></div></section></div> : <><p className="empty">There’s no media kit yet.</p><button className="btn solid" onClick={() => { set({ published: false, showRates: false, name: 'Avni', handle: 'damnitavni', city: '', bio: '', about: '', email: '', photo: '', stats: [], statsDate: '', work: [], rates: [] }); setEditing(true); }}>Start one</button></>}
     {editing && k && <KitSheet k={k} set={set} onClose={() => setEditing(false)} />}</>;

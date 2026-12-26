@@ -57,3 +57,15 @@ Nine agents (`server/agents.ts`) and a chat called Ask read her records and leav
 - Reminders use web push. The key pair is made on first use and the private half is stored encrypted. Each thing is said once.
 - The contract reader and the money page say they aren't legal or tax advice.
 
+
+## The look (December 2026)
+
+- Dark teal frame, white panels on a cool canvas, teal, saffron, rose, blue and green for data. The five data colours were checked for colour-blind separation; saffron always has a visible label. Host Grotesk is used because it has a proper ₹.
+- Her own post pictures are part of the charts: pinned to the day they went up, and placed on the reach and reaction map.
+- `src/charts.tsx` has the chart shapes, `src/screens/Pulse.tsx` the panels built from Instagram numbers, `src/look.css` the theme.
+- The follower "in and out" figures use Instagram's `follows_and_unfollows`: FOLLOWER is followed, NON_FOLLOWER is left. Checked against the daily gains, which add up to the same figure.
+
+## Money in rupees
+
+- Everything on screen is in rupees. Google and Deepgram charge in dollars, so limits are stored in dollars and shown at the live rate, with the rate, its date and its source beside them.
+- Rates come from open.er-api.com, then frankfurter.dev if that is down, every six hours. If both fail the last good rate stays. No key, and nothing about her is sent.

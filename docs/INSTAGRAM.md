@@ -79,3 +79,16 @@ Deleting posts, commenting on posts she is only tagged in, story mentions, music
 - Disconnect removes the token from this app. To cut the access at Meta too, remove the app in Business settings, Integrations, Connected apps.
 - Numbers can be up to 48 hours behind, and some need at least 100 followers.
 - A post goes out only if it still matches what she approved. If Instagram doesn't answer at the last step, the app checks what happened and never sends it twice by itself.
+
+## Numbers over time
+
+| What | How often | Notes |
+|---|---|---|
+| Twelve numbers for each day (views, interactions, likes, comments, saves, shares, reposts, replies, people who reacted, profile visits, contact taps, link taps) plus reach, viewers and followers | the last 90 days on connecting, then the newest three days every 12 hours | Instagram's day starts at midnight in California |
+| Views by format, views and reach by follower or not | once a day | last 28 days |
+| Followed and left | once a day | last 28 days, from 100 followers |
+| Age with gender, and who is reached or reacts compared with who follows | once a day | a group Instagram doesn't send is left out |
+| Hours followers are online | once a day | averaged over up to 28 days, turned into India time |
+| Stories | every hour while live | Instagram drops them after a day, so the numbers are kept here |
+
+A number Instagram refuses shows as "Not available". Nothing is filled in with zeros.
