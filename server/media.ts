@@ -1,4 +1,5 @@
 // Everything ffmpeg does: reading files, previews, waveforms, pauses, and finished cuts.
+import crypto from 'node:crypto';
 import { spawn } from 'node:child_process';
 import fs from 'node:fs';
 import path from 'node:path';
@@ -15,6 +16,14 @@ function exec(cmd: string, args: string[], opt: { out?: (b: Buffer) => void; min
     p.on('error', () => { clearTimeout(timer); no(new Stop('Video tools (ffmpeg) are not installed on the server.')); });
     p.on('close', (code) => { clearTimeout(timer); code === 0 ? ok(err) : no(new Error(err.trim().split('\n').slice(-3).join(' ').slice(0, 300) || `${cmd} stopped`)); });
   });
+}
+/** Her profile photo as an app icon: a round close-up for browser tabs, a wider square for home screens. */
+const CLOSE: Record<string, [string, string]> = { '9b4f01415998': ['crop=196:196:268:112', 'crop=270:270:235:105'] }; // where the face is, by picture
+export async function faceIcon(photo: string, size: number, out: string) {
+  const small = size <= 64, key = crypto.createHash('sha256').update(fs.readFileSync(photo)).digest('hex').slice(0, 12), crop = CLOSE[key]?.[small ? 0 : 1] ?? 'crop=min(iw\\,ih):min(iw\\,ih)'; // any other picture is used whole
+  const round = small ? ",format=rgba,geq=r='r(X,Y)':g='g(X,Y)':b='b(X,Y)':a='255*clip(W/2-hypot(X-W/2+0.5,Y-H/2+0.5),0,1)'" : '', half = `${out}.${process.pid}-${Date.now()}.png`;
+  await ff(['-loglevel', 'error', '-i', photo, '-vf', `${crop},scale=${size}:${size}:flags=lanczos${round}`, '-frames:v', '1', half]);
+  fs.renameSync(half, out);
 }
 const ff = (args: string[], opt?: Parameters<typeof exec>[2]) => exec('ffmpeg', ['-hide_banner', '-nostdin', '-y', '-threads', '2', ...args], opt);
 

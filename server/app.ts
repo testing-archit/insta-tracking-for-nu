@@ -13,6 +13,7 @@ import * as agents from './agents.ts';
 import * as ig from './instagram.ts';
 import * as social from './social.ts';
 import * as more from './more.ts';
+import { faceIcon } from './media.ts';
 import { enqueue, forSubject, getJob, latest, once } from './jobs.ts';
 import * as people from './people.ts';
 import * as pub from './publish.ts';
@@ -31,6 +32,14 @@ const review = (id: string) => {
 };
 
 const FACE = path.join(DATA, 'ig', 'profile.jpg');
+/** Made once for each size, and again when the photo changes. Without a photo, the drawn icon. */
+async function icon(size: number) {
+  const drawn = path.join(DIST, size === 64 ? 'favicon-32.png' : `icon-${size}.png`);
+  if (!fs.existsSync(FACE)) return drawn;
+  const out = path.join(DATA, 'ig', `icon-${size}.png`);
+  if (!fs.existsSync(out) || fs.statSync(out).mtimeMs < fs.statSync(FACE).mtimeMs) try { await faceIcon(FACE, size, out); } catch (e) { console.error('Icon:', plain(e)); return drawn; }
+  return out;
+}
 const NOT_YOURS = 'You don’t have access to this. An admin can switch it on under Team.', MONEY_TASKS = ['contract', 'inquiry', 'dealreply'];
 /** A contract's pages are as private as the contract. */
 const lockedFile = (me: Me, id: string) => !people.allowed(me, 'money') && allItems('contract').some((c) => c.fileIds.includes(id));
@@ -39,6 +48,7 @@ const routes: Route[] = [
   ['GET', /^\/api\/me$/, ({ req, res }) => { const me = people.whoIs(req); if (me) people.extend(req, res); return { me, photo: fs.existsSync(FACE) }; }, 'open'],
   // The one picture shown before signing in: her Instagram profile photo, which is public there too.
   ['GET', /^\/api\/photo$/, ({ req, res }) => files.serve(req, res, FACE, 'image/jpeg'), 'open'],
+  ['GET', /^\/api\/icon\/(64|180|192|512)\.png$/, async ({ req, res, p }) => files.serve(req, res, await icon(Number(p[0])), 'image/png'), 'open'],
   ['GET', /^\/api\/health$/, () => { one('SELECT 1'); return { ok: true, build: process.env.BUILD || 'local' }; }, 'open'],
   ['POST', /^\/api\/login$/, ({ req, res, body }) => people.login(req, res, body), 'open'],
   ['POST', /^\/api\/invite$/, ({ req, body }) => people.readLink(req, body), 'open'],
