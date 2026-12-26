@@ -5,10 +5,11 @@ import WebKit
 
 /// What the page says is on screen. Sent by bridge.js.
 struct Screen: Equatable {
-    var route = "", door = false, invited = false, app = false, modal = false, dark = false, playing = false, waiting = 0
+    var route = "", door = false, invited = false, app = false, modal = false, dark = false, playing = false, waiting = 0, ground = [237, 242, 242]
     init() {}
     init(_ m: [String: Any]) {
         route = m["route"] as? String ?? ""; waiting = m["waiting"] as? Int ?? 0
+        if let g = m["ground"] as? [Int], g.count == 3 { ground = g }
         func on(_ k: String) -> Bool { m[k] as? Bool ?? false }
         door = on("door"); invited = on("invited"); app = on("app"); modal = on("modal"); dark = on("dark"); playing = on("playing")
     }
@@ -182,7 +183,7 @@ extension Studio: WKNavigationDelegate, WKUIDelegate {
     private func failed(_ e: Error) {
         web.scrollView.refreshControl?.endRefreshing()
         let e = e as NSError
-        if e.domain == "WebKitErrorDomain" || e.code == NSURLErrorCancelled { return } // turned into a download, or replaced by a newer load
+        if (e.domain == "WebKitErrorDomain" && [102, 204].contains(e.code)) || e.code == NSURLErrorCancelled { return } // turned into a download, or replaced by a newer load
         set(online && e.code != NSURLErrorNotConnectedToInternet ? .noAnswer : .noInternet)
     }
     func webViewWebContentProcessDidTerminate(_ w: WKWebView) { load() }

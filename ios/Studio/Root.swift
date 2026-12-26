@@ -18,6 +18,7 @@ final class Root: UIViewController, UITabBarDelegate, @MainActor QLPreviewContro
         page.view.addSubview(web)
         bar.delegate = self
         bar.items = Section.tabs.enumerated().map { UITabBarItem(title: $1.name, image: UIImage(systemName: $1.symbol), tag: $0) } + [UITabBarItem(title: "More", image: UIImage(systemName: "ellipsis"), tag: Section.tabs.count)]
+        bar.tintColor = UIColor(named: "AccentColor")
         bar.isHidden = true
         invite.configuration?.title = "I have an invite link"
         invite.configuration?.cornerStyle = .capsule
@@ -56,7 +57,9 @@ final class Root: UIViewController, UITabBarDelegate, @MainActor QLPreviewContro
         cover.view.isHidden = started && studio.trouble == nil
         bar.isHidden = !s.app || s.modal
         invite.isHidden = !s.door || s.invited
-        view.backgroundColor = s.dark ? .black : .canvas
+        view.backgroundColor = UIColor(red: CGFloat(s.ground[0]) / 255, green: CGFloat(s.ground[1]) / 255, blue: CGFloat(s.ground[2]) / 255, alpha: 1)
+        invite.configuration?.baseForegroundColor = s.dark ? .white : .night
+        invite.configuration?.baseBackgroundColor = s.dark ? .white.withAlphaComponent(0.16) : .night.withAlphaComponent(0.08)
         let at = Section.all.firstIndex { $0.id == s.section } ?? 0
         bar.selectedItem = bar.items?[min(at, Section.tabs.count)]
         bar.items?.last?.badgeValue = s.waiting > 0 ? (s.waiting > 99 ? "99+" : "\(s.waiting)") : nil

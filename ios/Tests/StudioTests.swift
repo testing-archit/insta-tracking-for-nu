@@ -72,7 +72,7 @@ final class SignedIn: Base {
 
 final class Unreachable: Base {
     @MainActor func testSaysSoAndOffersAnotherTry() {
-        open("http://localhost:9")
+        open("http://localhost:4199") // nothing listens here
         see(app.staticTexts["The studio isn’t answering"], 30); shot("unreachable")
         app.buttons["Try again"].tap(); see(app.staticTexts["The studio isn’t answering"]); XCTAssertFalse(bar.exists)
     }

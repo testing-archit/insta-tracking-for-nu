@@ -12,9 +12,11 @@
   const look = () => {
     timer = undefined;
     const open = [...document.querySelectorAll('dialog[open]')].pop(), door = !!document.querySelector('.door');
+    // The colour behind the page, so the strip under the clock matches it.
+    const [r, g, b] = open?.classList.contains('prompter') ? [0, 0, 0] : (getComputedStyle(document.querySelector('.door') ?? document.body).backgroundColor.match(/[\d.]+/g) ?? [237, 242, 242]).map(Number);
     const now = {
       route: location.hash.replace(/^#\/?/, ''), door, invited: door && /^#invite=/.test(location.hash), app: !!document.querySelector('.app'),
-      modal: !!open, dark: !!open?.classList.contains('prompter'), playing: !!document.querySelector('.sidebar i'),
+      modal: !!open, ground: [r, g, b], dark: r * 0.3 + g * 0.6 + b * 0.1 < 128, playing: !!document.querySelector('.sidebar i'),
       waiting: parseInt(document.querySelector('.sidebar .count')?.textContent ?? '0', 10) || 0,
     };
     if (!now.door && !now.app) return;
