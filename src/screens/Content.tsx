@@ -6,6 +6,7 @@ import { nextStep } from '../plan';
 import { create, newId, remove, save, useAll, useItem, when, type Concept, type Idea } from '../store';
 import { Choice, Field, Files, Pill, Recorder, Sample, Select, Sheet, toast, undoable } from '../ui';
 import { Boards, Carousels, Collabs, contentTabs, Hooks, SplitIdeas, Stories, Templates } from './Create';
+import { Hashtags } from '../areas/posting';
 import { ProjectPage } from './Project';
 import { ReviewPage } from './Review';
 
@@ -23,7 +24,7 @@ export function toProject(i: Idea, c?: Concept) {
 export function Content({ route }: { route: string[] }) {
   if (route[1] === 'project') return <ProjectPage id={route[2]} />;
   if (route[1] === 'review') return <ReviewPage id={route[2]} />;
-  const Page = { ideas: Ideas, hooks: Hooks, templates: Templates, boards: Boards, carousels: Carousels, stories: Stories, collabs: Collabs }[route[1]] ?? Projects;
+  const Page = { ideas: Ideas, hooks: Hooks, templates: Templates, boards: Boards, carousels: Carousels, stories: Stories, collabs: Collabs, hashtags: Hashtags }[route[1]] ?? Projects;
   return <Page />;
 }
 const tabs = contentTabs;

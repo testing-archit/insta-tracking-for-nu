@@ -8,9 +8,10 @@ import { canvas, COVER_LOOKS, drawCover, drawSlide, keep, picture } from '../dra
 import { Order, Shelf } from '../shelf';
 import { create, flush, getItem, newId, remove, save, sync, today, useAll, when, type Project } from '../store';
 import { Choice, copy, Field, Select, Sheet, src, Switch, Tabs, toast, undoable, Upload } from '../ui';
+import { FrameStrip, PlainFrame } from '../areas/posting';
 import { useResults } from './Insights';
 
-const TABS: [string, string][] = [['projects', 'Projects'], ['ideas', 'Ideas'], ['hooks', 'Openings'], ['templates', 'Templates'], ['boards', 'Moodboards'], ['carousels', 'Carousels'], ['stories', 'Stories'], ['collabs', 'Collabs']];
+const TABS: [string, string][] = [['projects', 'Projects'], ['ideas', 'Ideas'], ['hooks', 'Openings'], ['templates', 'Templates'], ['boards', 'Moodboards'], ['carousels', 'Carousels'], ['stories', 'Stories'], ['collabs', 'Collabs'], ['hashtags', 'Hashtags']];
 export const contentTabs = (at: string) => <Tabs base="content" at={at} items={TABS} />;
 const fail = (e: unknown) => toast((e as Error).message), num = (n: number) => Math.round(n).toLocaleString('en-IN');
 const projectsList = (all: Project[]): [string, string][] => [['', 'None'], ...all.map((p): [string, string] => [p.id, p.title || 'Untitled'])];
@@ -73,7 +74,7 @@ export function Carousels() {
     {(c, set) => { const put = (id: string, p: object) => set({ slides: c.slides.map((s) => (s.id === id ? { ...s, ...p } : s)) });
       return <><Field label="Name" value={c.title} onChange={(title) => set({ title })} autoFocus={!c.title} /><Choice label="Look" value={c.look} options={LOOKS.filter((l) => l !== 'Photo')} onChange={(v) => set({ look: v as any })} />
         <ol className="deck">{c.slides.map((s, n) => <li key={s.id}><SlideView s={s} look={c.look} n={n + 1} of={c.slides.length} f={file(s.fileId)} /><div><Field label={`Slide ${n + 1} title`} value={s.title} rows={1} onChange={(title) => put(s.id, { title })} /><Field label="Text" value={s.text} rows={2} onChange={(text) => put(s.id, { text })} /><div className="actions"><Upload accept="image/*" multiple={false} label={s.fileId ? 'Change photo' : 'Add a photo'} onDone={async (f) => { await files.reload(); set({ slides: (getItem('carousel', c.id)?.slides ?? c.slides).map((x) => (x.id === s.id ? { ...x, fileId: f.id } : x)) }); }} />{s.fileId && <button className="btn small quiet" onClick={() => put(s.id, { fileId: '' })}>Remove photo</button>}</div><Order items={c.slides} at={n} name={`slide ${n + 1}`} onChange={(slides) => set({ slides })} /></div></li>)}</ol>
-        {c.slides.length < 10 ? <button className="btn" onClick={() => set({ slides: [...c.slides, { id: newId(), title: '', text: '', fileId: '' }] })}>Add a slide</button> : <p className="hint">Instagram allows 10 slides when an app posts.</p>}<Select label="Project" value={c.projectId} onChange={(projectId) => set({ projectId })} options={[['', 'Make a new one'], ...projectsList(projects).slice(1)]} /></>; }}
+        {c.slides.length < 20 ? <button className="btn" onClick={() => set({ slides: [...c.slides, { id: newId(), title: '', text: '', fileId: '' }] })}>Add a slide</button> : <p className="hint">Instagram allows 20 slides.</p>}<Select label="Project" value={c.projectId} onChange={(projectId) => set({ projectId })} options={[['', 'Make a new one'], ...projectsList(projects).slice(1)]} /></>; }}
   </Shelf>;
 }
 const STICKERS = ['', 'Poll', 'Question box', 'Quiz', 'Slider', 'Countdown', 'Link', 'Music', 'Location', 'Mention'];
@@ -97,17 +98,17 @@ export function Collabs() {
 
 /** Pick a frame or a photo, add a title, save it as the cover. */
 export function CoverMaker({ p, onClose }: { p: Project; onClose: () => void }) {
-  const { data } = useFiles(), pics = (data?.files ?? []).filter((f) => p.fileIds.includes(f.id) && f.status === 'ready' && (f.type === 'image' || f.type === 'video')), [id, setId] = useState(''), f = pics.find((x) => x.id === (id || p.finalIds[0])) ?? pics[0], [at, setAt] = useState(0.5), [title, setTitle] = useState(p.coverText || p.title), [look, setLook] = useState<string>('Shade'), [place, setPlace] = useState('Bottom'), [busy, setBusy] = useState(false), [tick, setTick] = useState(0);
+  const { data } = useFiles(), pics = (data?.files ?? []).filter((f) => p.fileIds.includes(f.id) && f.status === 'ready' && (f.type === 'image' || f.type === 'video')), [id, setId] = useState(''), f = pics.find((x) => x.id === (id || p.finalIds[0])) ?? pics[0], [at, setAt] = useState(p.coverAt >= 0 ? p.coverAt : 0.5), [title, setTitle] = useState(p.coverText || p.title), [look, setLook] = useState<string>('Shade'), [place, setPlace] = useState('Bottom'), [busy, setBusy] = useState(false), [tick, setTick] = useState(0);
   const view = useRef<HTMLCanvasElement>(null), video = useRef<HTMLVideoElement>(null), img = useRef<HTMLImageElement | null>(null);
   useEffect(() => { img.current = null; if (f?.type === 'image') void picture(src(f)).then((x) => { img.current = x; setTick((n) => n + 1); }).catch(fail); }, [f?.id]);
   useEffect(() => { const v = video.current; if (v && f?.type === 'video') v.currentTime = Math.min(at, (f.info.duration || 1) - 0.05); }, [at, f?.id]);
   useEffect(() => { void document.fonts.ready.then(() => { const g = view.current?.getContext('2d'), v = video.current; if (g) drawCover(g, f?.type === 'video' && v?.videoWidth ? { el: v, w: v.videoWidth, h: v.videoHeight } : img.current ? { el: img.current, w: img.current.naturalWidth, h: img.current.naturalHeight } : null, title, look, place); }); }, [title, look, place, tick, f?.id]);
   const done = async () => { setBusy(true); try { const x = await keep(view.current!, `${p.title || 'Project'} cover`), now = getItem('project', p.id)!; save('project', p.id, { coverId: x.id, coverText: title, fileIds: [...new Set([...now.fileIds, x.id])] }); toast('Cover saved to the project'); onClose(); } catch (e) { fail(e); } setBusy(false); };
-  return <Sheet label="Cover" onClose={onClose} foot={<button className="btn solid" disabled={busy || !f} onClick={() => void done()}>{busy ? 'Saving…' : 'Use this cover'}</button>}>
+  return <Sheet label="Cover" onClose={onClose} foot={<><PlainFrame p={p} f={f} at={at} onDone={onClose} /><button className="btn solid" disabled={busy || !f} onClick={() => void done()}>{busy ? 'Saving…' : 'Use this cover'}</button></>}>
     {!pics.length ? <p className="empty">Add a video or photo to the project first.</p> : <div className="cover-maker"><div className="cover-view"><canvas ref={view} width={1080} height={1920} role="img" aria-label="Cover preview" /><i aria-hidden="true" /></div><div>
       {f?.type === 'video' && <video ref={video} src={src(f)} muted playsInline preload="auto" crossOrigin="anonymous" className="offscreen" onLoadedData={(e) => { e.currentTarget.currentTime = at; }} onSeeked={() => setTick((n) => n + 1)} />}
       {pics.length > 1 && <Select label="Picture from" value={f?.id ?? ''} onChange={setId} options={pics.map((x) => [x.id, x.name])} />}
-      {f?.type === 'video' && <div className="field"><label htmlFor="frame">Moment in the video</label><input id="frame" type="range" min={0} max={f.info.duration || 1} step={0.05} value={at} onChange={(e) => setAt(+e.target.value)} /></div>}
+      {f?.type === 'video' && <div className="field"><label htmlFor="frame">Moment in the video</label><input id="frame" type="range" min={0} max={f.info.duration || 1} step={0.05} value={at} onChange={(e) => setAt(+e.target.value)} /><FrameStrip f={f} at={at} onPick={setAt} /></div>}
       <Field label="Title" value={title} rows={2} onChange={setTitle} /><Choice label="Style" value={look} options={[...COVER_LOOKS]} onChange={setLook} /><Choice label="Where" value={place} options={['Top', 'Middle', 'Bottom']} onChange={setPlace} /><p className="hint">The dashed box is roughly what shows on your profile grid.</p></div></div>}
   </Sheet>;
 }
