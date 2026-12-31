@@ -1,4 +1,5 @@
 import assert from 'node:assert/strict';
+import fs from 'node:fs';
 import { after, before, test } from 'node:test';
 import { start } from './harness.ts';
 import { blank } from '../shared/constants.ts';
@@ -26,4 +27,12 @@ test('tests can’t reach the real Instagram, whatever is in .env', async () => 
   const { execFileSync } = await import('node:child_process'), { INSTAGRAM_GRAPH_URL: _, INSTAGRAM_TEST_TOKEN: __, ...env } = process.env;
   const out = execFileSync(process.execPath, ['-e', "import('./server/config.ts').then((c) => console.log(JSON.stringify([c.IG.graph, c.IG.testToken])))"], { env: { ...env, NODE_ENV: 'test' }, encoding: 'utf8' });
   assert.deepEqual(JSON.parse(out), ['http://127.0.0.1:9', '']);
+});
+
+test('no two areas style the same class name, which would change each other’s screens', () => {
+  const by = new Map<string, Set<string>>(), files = [...fs.readdirSync('src/areas').filter((f) => f.endsWith('.css')).map((f) => `src/areas/${f}`), 'src/styles.css', 'src/look.css'];
+  for (const f of files) for (const m of fs.readFileSync(f, 'utf8').replace(/\/\*[\s\S]*?\*\//g, '').matchAll(/([^{};]+)\{/g)) for (const s of m[1].split(',')) if (/^\.[\w-]+$/.test(s.trim())) by.set(s.trim(), (by.get(s.trim()) ?? new Set()).add(f));
+  // The message at the bottom of the screen is moved up on purpose, to clear the round button.
+  const clashes = [...by].filter(([name, at]) => name !== '.toast' && at.size > 1 && [...at].some((f) => f.includes('/areas/'))).map(([name, at]) => `${name}: ${[...at].join(', ')}`);
+  assert.deepEqual(clashes, []);
 });

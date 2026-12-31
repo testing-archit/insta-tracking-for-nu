@@ -30,7 +30,7 @@ export function Gigs({ tabs }: { tabs: ReactNode }) {
 function DayOf({ g, set }: { g: Gig; set?: Item<'setlist'> }) {
   const times = [g.soundCheck && ['Sound check', g.soundCheck], g.start && ['On stage', g.start]].filter(Boolean) as [string, string][], left = g.checklist.filter((c) => !c.done), map = [g.place, g.address, g.city].filter(Boolean).join(', ');
   return <section className="panel day-of"><header><h2>{g.title || g.place || 'Next gig'}, {when(g.date)}</h2>{map && <a className="btn small" target="_blank" rel="noreferrer" href={`https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(map)}`}>Map</a>}</header>
-    <div className="run">{times.map(([n, t]) => <div key={n}><small>{n}</small><b>{t}</b></div>)}<div><small>Setlist</small><b>{set ? `${set.items.length} ${set.items.length === 1 ? 'song' : 'songs'}` : 'None yet'}</b></div><div><small>Left to do</small><b>{g.checklist.length ? left.length : 'No list'}</b></div></div>
+    <div className="run-times">{times.map(([n, t]) => <div key={n}><small>{n}</small><b>{t}</b></div>)}<div><small>Setlist</small><b>{set ? `${set.items.length} ${set.items.length === 1 ? 'song' : 'songs'}` : 'None yet'}</b></div><div><small>Left to do</small><b>{g.checklist.length ? left.length : 'No list'}</b></div></div>
     {left.length > 0 && <ul className="next-steps">{left.slice(0, 4).map((c) => <li key={c.id}><label className="agree"><input type="checkbox" checked={false} onChange={() => save('gig', g.id, { checklist: g.checklist.map((y) => (y.id === c.id ? { ...y, done: true } : y)) })} /><span>{c.text}</span></label></li>)}</ul>}{g.travel && <p className="hint">{g.travel}</p>}</section>;
 }
 function FeePart({ g }: { g: Gig }) {

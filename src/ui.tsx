@@ -1,3 +1,4 @@
+import { ShareFile } from './areas/everyday-share';
 import { useEffect, useId, useRef, useState, type ReactNode } from 'react';
 import type { Check } from '../shared/constants';
 import { askAi, del, mb, post, upload, useFiles, type FileRow } from './api';
@@ -202,7 +203,7 @@ export function Files({ ids, onChange, accept = 'image/*,video/*,audio/*,.pdf', 
   return (
     <div className="files">
       {error && <p className="hint">{error}</p>}
-      {has.length > 0 && <ul className="grid">{has.map((f) => <li key={f.id}><a href={f.type === 'image' || f.type === 'other' ? src(f) : `#/music/take/${f.id}`} target={f.type === 'image' || f.type === 'other' ? '_blank' : undefined} rel="noreferrer"><Thumb f={f} /><small>{f.name}</small></a>{extra?.(f)}<button className="btn small quiet" onClick={() => onChange(ids.filter((x) => x !== f.id))} aria-label={`Remove ${f.name}`}>Remove</button></li>)}</ul>}
+      {has.length > 0 && <ul className="grid">{has.map((f) => <li key={f.id}><a href={f.type === 'image' || f.type === 'other' ? src(f) : `#/music/take/${f.id}`} target={f.type === 'image' || f.type === 'other' ? '_blank' : undefined} rel="noreferrer"><Thumb f={f} /><small>{f.name}</small></a>{extra?.(f)}<ShareFile f={f} quiet /><button className="btn small quiet" onClick={() => onChange(ids.filter((x) => x !== f.id))} aria-label={`Remove ${f.name}`}>Remove</button></li>)}</ul>}
       <div className="actions"><Upload accept={accept} label="Upload files" onDone={(f) => { latest.current = [...latest.current, f.id]; onChange(latest.current); void reload(); }} /><button className="btn" onClick={() => { setPicking(true); void reload(); }}>Choose from uploads</button></div>
       {picking && <Sheet label="Your uploads" onClose={() => setPicking(false)}>{data?.files.length ? <ul className="grid">{data.files.map((f) => <li key={f.id}><button aria-pressed={ids.includes(f.id)} onClick={() => onChange(ids.includes(f.id) ? ids.filter((x) => x !== f.id) : [...ids, f.id])}><Thumb f={f} /><small>{f.name}</small></button></li>)}</ul> : <p className="empty">Nothing uploaded yet.</p>}</Sheet>}
     </div>

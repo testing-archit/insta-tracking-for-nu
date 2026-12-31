@@ -1,7 +1,6 @@
 /* stage: releases, gigs, link page, firsts */
 nav.filters a { flex-shrink: 0; display: inline-flex; align-items: center; min-height: 36px; padding: 0 12px; border: 1px solid var(--edge); background: var(--card, #fff); border-radius: 8px; font-size: 14px; font-weight: 500; text-decoration: none; }
 nav.filters a[aria-current] { background: var(--night); border-color: var(--night); color: #fff; }
-.late { color: var(--late); }
 .release-top > * { margin-bottom: 12px; } .release-top .stats { grid-template-columns: 1fr 1fr; align-content: stretch; }
 .countdown { display: flex; align-items: center; gap: 12px; } .countdown > b { font-size: 46px; line-height: 1; font-weight: 640; letter-spacing: -.04em; font-variant-numeric: tabular-nums; } .countdown span { font-weight: 600; } .countdown small { display: block; font-weight: 420; color: var(--soft); font-size: 14px; }
 .track { position: relative; height: 46px; margin: 16px 6px 6px; } .track::before, .track .gone { content: ''; position: absolute; left: 0; top: 10px; height: 4px; border-radius: 2px; } .track::before { right: 0; background: var(--line); } .track .gone { background: var(--c1); opacity: .45; }
@@ -14,7 +13,7 @@ nav.filters a[aria-current] { background: var(--night); border-color: var(--nigh
 .split-table td:last-child { border-bottom: 1px solid var(--edge); min-width: 90px; } .split-table td { height: 52px; }
 .song-permissions { margin: 0 0 18px; }
 .pair.thirds { grid-template-columns: 1fr 1fr; } .pair.thirds > :first-child { grid-column: 1 / -1; }
-.run { display: grid; grid-template-columns: repeat(auto-fit, minmax(110px, 1fr)); gap: 12px; margin-bottom: 10px; } .run small { display: block; color: var(--soft); font-size: 14px; } .run b { font-size: 21px; letter-spacing: -.02em; }
+.run-times { display: grid; grid-template-columns: repeat(auto-fit, minmax(110px, 1fr)); gap: 12px; margin-bottom: 10px; } .run-times small { display: block; color: var(--soft); font-size: 14px; } .run-times b { font-size: 21px; letter-spacing: -.02em; }
 .tech .paper { align-self: start; } .tech table { width: 100%; } .tech .totals { max-width: none; width: 100%; grid-template-columns: repeat(3, minmax(0, 1fr)); }
 
 .linkpage { background: var(--card, #fff); color: var(--ink); border-radius: 16px; padding: 32px 22px; max-width: 480px; margin: 0 auto 14px; text-align: center; } .linkpage h1 { font-size: 32px; letter-spacing: -.03em; line-height: 1.1; } .linkpage > p { color: var(--soft); margin-top: 6px; overflow-wrap: anywhere; } .face-big { width: 96px; height: 96px; border-radius: 50%; object-fit: cover; margin-bottom: 14px; }

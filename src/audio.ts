@@ -2,6 +2,7 @@
 import { yin } from './yin';
 import { useSyncExternalStore } from 'react';
 import { LONG } from '../shared/areas/singing';
+import { holdSound, restSound } from './areas/everyday-media';
 import { getItem, getPrefs, save, today } from './store';
 
 export const PITCHES = ['C', 'C#', 'D', 'D#', 'E', 'F', 'F#', 'G', 'G#', 'A', 'A#', 'B'];
@@ -88,9 +89,11 @@ export function startTanpura(sa = snap.sa) {
   nextAt = c.currentTime + 0.1; step = 0;
   schedule();
   ticker = setInterval(schedule, 500);
+  holdSound('Tanpura', `Sa is ${sa}`, () => startTanpura(), stopTanpura);
   clock();
 }
 export function stopTanpura() {
+  restSound();
   clearInterval(ticker);
   if (master && ctx) {
     const m = master;

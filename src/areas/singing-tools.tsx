@@ -1,4 +1,5 @@
 // The practice tools: warm-ups, rhythm, raag, ear training and the voice diary.
+import { useDark } from './everyday-look';
 import { useEffect, useRef, useState, type ReactNode } from 'react';
 import { COOLDOWN, dueSongs, EAR_GAMES, EAR_LEVELS, FEELS, heavyRun, HEAVY, hoarseDays, lift, notesOf, phrase, RAAGS, SARGAM, semitone, tapTempo, TAALS, voiceNudge, WARMUPS, type Step } from '../../shared/areas/singing';
 import { useApp } from '../App';
@@ -16,7 +17,7 @@ export const LEGEND = 'Small letters are komal: re, ga, dha, ni. Plain ma is sma
 
 /** Her voice moving across the notes. `only` keeps the lines of one raag. */
 export function Trail({ only }: { only?: number[] }) {
-  const ref = useRef<HTMLCanvasElement>(null), keep = useRef(only); keep.current = only;
+  const ref = useRef<HTMLCanvasElement>(null), keep = useRef(only), dark = useDark(); keep.current = only;
   useEffect(() => {
     const cv = ref.current!, g = cv.getContext('2d')!, ink = colour('--ink'), soft = colour('--soft'), line = colour('--line'), c1 = colour('--c1'); let raf = 0;
     const draw = () => {
@@ -28,7 +29,7 @@ export function Trail({ only }: { only?: number[] }) {
       trail.forEach((c, i) => { const x = 64 + (i / 239) * (w - 72); if (c === null) { prev = null; return; } if (prev === null || Math.abs(c - prev) > 350) g.moveTo(x, y(c)); else g.lineTo(x, y(c)); prev = c; }); g.stroke();
     };
     draw(); return () => cancelAnimationFrame(raf);
-  }, []);
+  }, [dark]);
   return <canvas ref={ref} className="trail tall" aria-hidden="true" />;
 }
 /** The note she's holding, in both names, and which way it leans. */

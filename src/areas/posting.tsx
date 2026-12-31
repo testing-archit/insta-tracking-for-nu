@@ -99,7 +99,7 @@ export function Hashtags() {
 
 // The last look
 /** The parts of the screen Instagram covers with its own buttons. Drawn by eye, not from a published figure. */
-export function Covered() { return <div className="covered" aria-hidden="true"><i className="top"><b>Reels</b></i><i className="side">{['Like', 'Comment', 'Send', 'Save', 'More'].map((x) => <b key={x}>{x}</b>)}</i><i className="low"><b>Your name</b><b>Caption and sound</b></i></div>; }
+export function Covered() { return <div className="hides" aria-hidden="true"><i className="top"><b>Reels</b></i><i className="side">{['Like', 'Comment', 'Send', 'Save', 'More'].map((x) => <b key={x}>{x}</b>)}</i><i className="low"><b>Your name</b><b>Caption and sound</b></i></div>; }
 export function CapPreview({ p, name }: { p: Project; name: string }) {
   const [all, setAll] = useState(false), [cut, setCut] = useState(false), box = useRef<HTMLParagraphElement>(null);
   useEffect(() => { const f = () => { const b = box.current; if (b && !all) setCut(b.scrollHeight > b.clientHeight + 2); }; f(); void document.fonts.ready.then(f); }, [p.caption, p.format, all]);
