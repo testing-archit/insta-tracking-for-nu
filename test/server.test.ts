@@ -149,6 +149,21 @@ test('sync keeps the newest edit, fills defaults and refuses bad records without
   const old = (await call('POST', '/api/sync', { since: r.seq, changes: [{ id: 's1', kind: 'idea', title: 'Old', updatedAt: 1000 }] })).json;
   assert.equal(old.items.find((x: any) => x.id === 's1').title, 'New');
 });
+test('numbers are read from a screenshot, checked, and give way to newer ones from Instagram', async () => {
+  const none = { title: '', posted: '', views: '', reach: '', likes: '', comments: '', shares: '', saves: '', follows: '', avgWatch: '' };
+  mods.answer = { ...none, title: 'Roof song', posted: '2099-01-01', views: '12.3K', likes: '1,204', saves: 'lots', avgWatch: '0:07' };
+  assert.deepEqual((await call('POST', '/api/ai/numbers', { id: picture.id })).json, { title: 'Roof song', posted: '', metrics: { views: '12300', likes: '1204', avgWatch: '7' } });
+  assert.ok(mods.asked.file.data.length > 0);
+  mods.answer = none; assert.equal((await call('POST', '/api/ai/numbers', { id: picture.id })).status, 422);
+  assert.equal((await call('POST', '/api/ai/numbers', { id: video.id })).status, 400); assert.equal((await call('POST', '/api/ai/numbers', {})).status, 400);
+  const now = Date.now(), seen = () => mods.work.posts().find((p: any) => p.key === 'shot1');
+  mods.db.run('INSERT INTO ig_media (id, data, metrics, fetched) VALUES (?, ?, ?, ?)', 'shot1', JSON.stringify({ id: 'shot1', caption: 'Roof', media_type: 'VIDEO', timestamp: '2026-12-20T13:30:00+0000' }), JSON.stringify({ views: 500, likes: 40 }), now - 5000);
+  await put({ id: 'metric-shot1', kind: 'metric', projectId: '', views: '900' });
+  assert.deepEqual([seen().metrics.views, seen().metrics.likes, seen().source], [900, 40, 'Entered by you']);
+  mods.db.run('UPDATE ig_media SET fetched = ?, metrics = ? WHERE id = ?', Date.now() + 60_000, JSON.stringify({ views: 950 }), 'shot1');
+  assert.deepEqual([seen().metrics.views, seen().source], [950, 'Instagram']);
+  mods.db.run('DELETE FROM ig_media WHERE id = ?', 'shot1'); await put({ id: 'metric-shot1', kind: 'metric', deleted: true });
+});
 test('earlier drafts are kept', async () => {
   await put({ id: 'v1', kind: 'project', title: 'Draft', script: 'First words' });
   await put({ id: 'v1', kind: 'project', title: 'Draft', script: 'Second words' });

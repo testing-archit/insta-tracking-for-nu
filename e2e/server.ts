@@ -10,6 +10,7 @@ function example(s: any, key = ''): unknown {
   if (s.type === 'array') return Array.from({ length: Math.max(s.minItems ?? 0, Math.min(3, s.maxItems ?? 3)) }, () => example(s.items, key));
   if (s.type === 'object') return Object.fromEntries(Object.entries(s.properties).map(([k, v]) => [k, example(v, k)]));
   if (s.type === 'number' || s.type === 'integer') return s.minimum && s.minimum > 0 ? s.minimum : 1;
+  if (['views', 'reach', 'likes', 'comments', 'shares', 'saves', 'follows', 'avgWatch'].includes(key)) return { views: '12.3K', likes: '1,204', avgWatch: '0:07' }[key] ?? '';
   if (key === 'because') return ['F1', 'F2', 'H1'][proof++ % 3];
   if (key === 'quote') return 'Look up.';
   if (key === 'ref') return 'P1';

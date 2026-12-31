@@ -65,6 +65,14 @@ Nine agents (`server/agents.ts`) and a chat called Ask read her records and leav
 - `src/charts.tsx` has the chart shapes, `src/screens/Pulse.tsx` the panels built from Instagram numbers, `src/look.css` the theme.
 - The follower "in and out" figures use Instagram's `follows_and_unfollows`: FOLLOWER is followed, NON_FOLLOWER is left. Checked against the daily gains, which add up to the same figure.
 
+## Her first day, and life without Instagram (31 December 2026)
+
+- Meta can block the app's access without signing it out. That is now said on Home, with the date of the last numbers. The old charts stay, below her work, under that date.
+- Numbers can be read from a screenshot of a post's insights. The model copies the figures as written and the server turns 12.3K into 12300, so the model does no sums. She checks them before saving, and the picture is then deleted.
+- What she enters for an Instagram post counts until Instagram sends something newer.
+- First steps (phone, reminders, voice, first idea) are shown only to the owner, after the letter is opened, and tick themselves off.
+- A brand counts as quiet after 5 days without a change while the deal is at Inquiry or Talking. The app drafts a message; she sends it herself.
+
 ## Money in rupees
 
 - Everything on screen is in rupees. Google and Deepgram charge in dollars, so limits are stored in dollars and shown at the live rate, with the rate, its date and its source beside them.

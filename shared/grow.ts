@@ -27,6 +27,9 @@ export function remakes(posts: Post[], today: string) {
   if (list.length < 8) return [];
   return list.filter((p) => age(p, today) >= 90 && !p.brand).map((p) => ({ post: p, times: p.metrics.views! / u, kept: r && known.includes(p) ? rate(p) / r : 0 })).filter((x) => x.times >= 1.5 || (x.kept >= 2 && x.times >= 0.7)).sort((a, b) => Math.max(b.times, b.kept) - Math.max(a.times, a.kept)).slice(0, 12);
 }
+export const QUIET = 5;
+/** Brands she was still talking to, where nothing has changed for a while. The longest wait comes first. */
+export const quiet = <D extends { stage: string; updatedAt: number; sample?: boolean }>(deals: D[], now = Date.now()) => deals.filter((d) => !d.sample && ['Inquiry', 'Talking'].includes(d.stage)).map((deal) => ({ deal, days: Math.floor((now - deal.updatedAt) / DAY) })).filter((x) => x.days >= QUIET).sort((a, b) => b.days - a.days);
 /** Gentle warnings about the two weeks ahead. */
 export function workload(events: Event[], today: string): string[] {
   const at = (n: number) => new Date(Date.parse(`${today}T12:00:00Z`) + n * DAY).toISOString().slice(0, 10), name = (d: string) => new Date(`${d}T12:00:00Z`).toLocaleDateString('en-IN', { weekday: 'long', day: 'numeric', month: 'short', timeZone: 'UTC' }), out: string[] = [];

@@ -1,0 +1,23 @@
+# The front door for everything on the server, in /srv/edge: HTTPS (caddy) and automatic updates (watchtower).
+name: edge
+services:
+  caddy:
+    image: caddy:2.10-alpine
+    mem_limit: 128m
+    restart: unless-stopped
+    ports: ["80:80", "443:443", "443:443/udp"]
+    volumes: ["./caddy:/etc/caddy:ro", "caddy:/data"]
+    networks: [mp098]
+    logging: { driver: json-file, options: { max-size: 10m, max-file: "3" } }
+  watchtower:
+    image: containrrr/watchtower:latest
+    mem_limit: 64m
+    command: ["--label-enable", "--interval", "60", "--cleanup"]
+    environment: { DOCKER_API_VERSION: "1.44" }
+    volumes: ["/var/run/docker.sock:/var/run/docker.sock"]
+    restart: unless-stopped
+    logging: { driver: json-file, options: { max-size: 10m, max-file: "3" } }
+volumes:
+  caddy:
+networks:
+  mp098: { name: mp098_default }     # the name the apps' compose files expect

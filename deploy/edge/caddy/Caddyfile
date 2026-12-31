@@ -1,0 +1,13 @@
+{
+	email admin@architgupta.tech
+}
+
+avni.architgupta.tech {
+	encode zstd gzip
+	reverse_proxy avni:4170
+}
+
+poonji.architgupta.tech {
+	encode zstd gzip
+	reverse_proxy folio:3000
+}

@@ -9,13 +9,15 @@ import { chromium, type Page } from 'playwright-core';
 const part = process.argv[2], dir = fs.mkdtempSync(path.join(os.tmpdir(), `avni-ui-${part}-`)), shots = process.env.SHOTS || path.join(os.tmpdir(), 'avni-shots');
 fs.mkdirSync(shots, { recursive: true });
 const port = await new Promise<number>((r) => { const s = net.createServer().listen(0, '127.0.0.1', () => { const p = (s.address() as net.AddressInfo).port; s.close(() => r(p)); }); });
-const online = ['publish', 'instagram', 'inbox'].includes(part), local = `http://localhost:${port}`, url = online ? 'https://studio.test' : local;
+const online = ['firstday', 'publish', 'instagram', 'inbox'].includes(part), local = `http://localhost:${port}`, url = online ? 'https://studio.test' : local;
 // A stand-in for Instagram, so the whole connect, approve and post path runs without touching a real account.
+let blocked = false; if (part === 'firstday') fs.writeFileSync(path.join(dir, 'letter.txt'), 'A made-up letter for the test.');
 const posts: string[] = [], wrote: string[] = [], fresh: object[] = [];
 const past = (h: number) => new Date(Date.now() - h * 36e5).toISOString().replace(/\.\d+Z/, '+0000');
 const insta = http.createServer(async (req, res) => {
   let raw = ''; for await (const b of req) raw += String(b);
   const u = new URL(req.url!, 'http://x'), at = u.pathname.replace('/v27.0', ''), say = (o: unknown) => { res.writeHead(200, { 'Content-Type': 'application/json' }); res.end(JSON.stringify(o)); };
+  if (blocked) { res.writeHead(400, { 'Content-Type': 'application/json' }); return void res.end(JSON.stringify({ error: { message: 'API access blocked.', type: 'OAuthException', code: 200 } })); }
   if (at === '/oauth/access_token') return say({ access_token: 'EAstandinstandinstandinstandin', token_type: 'bearer' });
   if (at === '/me/assigned_instagram_accounts') return say({ data: [{ id: '77', username: 'damnitavni' }] });
   if (at === '/debug_token') return say({ data: { is_valid: true, expires_at: 0, scopes: ['instagram_basic', 'instagram_content_publish', 'instagram_manage_insights', 'instagram_manage_comments', 'instagram_manage_messages'] } });
@@ -58,7 +60,7 @@ let bad = 0;
 const ok = (name: string, v: unknown) => { console.log(v ? '  ok   ' : '  FAIL ', name); if (!v) bad++; };
 const browser = await chromium.launch({ channel: 'chrome', args: ['--use-fake-ui-for-media-stream', '--use-fake-device-for-media-stream', '--autoplay-policy=no-user-gesture-required'] });
 const phone = { viewport: { width: 390, height: 844 }, hasTouch: true, isMobile: true }, desktop = { viewport: { width: 1280, height: 860 } };
-const ctx = await browser.newContext({ ...(['tour-phone', 'create', 'publish', 'instagram', 'inbox', 'making'].includes(part) ? phone : desktop), ...(online ? { serviceWorkers: 'block' as const } : {}) });
+const ctx = await browser.newContext({ ...(['firstday', 'tour-phone', 'create', 'publish', 'instagram', 'inbox', 'making'].includes(part) ? phone : desktop), ...(online ? { serviceWorkers: 'block' as const } : {}) });
 if (online) {
   await ctx.route('https://studio.test/**', async (r) => { const u = new URL(r.request().url()); await r.fulfill({ response: await r.fetch({ url: local + u.pathname + u.search, maxRedirects: 0 }) }); });
   await ctx.route('https://www.facebook.com/dialog/oauth**', (r) => r.fulfill({ status: 302, headers: { location: `https://studio.test/api/instagram/callback?code=abc&state=${new URL(r.request().url()).searchParams.get('state')}` } }));
@@ -88,6 +90,31 @@ async function drag(from: string, to: string) {
 }
 
 const parts: Record<string, () => Promise<void>> = {
+  async firstday() {
+    const main = () => p.locator('main').innerText(), sync = (changes: object[]) => p.evaluate((c) => fetch('/api/sync', { method: 'POST', headers: { 'Content-Type': 'application/json', 'x-avni': '1' }, body: JSON.stringify({ since: 0, changes: c }) }).then(() => {}), changes);
+    await p.waitForSelector('text=There’s a letter for you'); await p.waitForTimeout(400); ok('the letter comes first, on its own', !(await p.locator('.welcome').count())); await shot('first-letter');
+    await press('Open it'); ok('the letter opens', /made-up letter/.test(await main())); await press('Close'); await p.waitForSelector('.welcome'); ok('then four first steps', (await p.locator('.welcome li').count()) === 4); await shot('first-steps', true);
+    await press(/^Show me how/); ok('it says how to add the app to a phone', /Add to Home Screen/.test(await p.locator('.sheet').innerText())); await p.waitForTimeout(350); await shot('first-howto'); await p.keyboard.press('Escape');
+    await press(/^Add one/); await p.locator('.sheet').getByRole('textbox').first().fill('Sing on the roof'); await p.keyboard.press('Escape'); await p.waitForTimeout(200); ok('a step ticks itself off', (await p.locator('.welcome li.done').count()) === 1);
+    await press(/^Add some/); await p.waitForTimeout(250); ok('the voice step opens the right page', /How you sound/.test(await main())); await open('home'); await press(/^Set up/); await p.waitForTimeout(250); ok('the reminder step opens the right page', /Reminders/.test(await main()));
+    await open('home'); await press('Hide this'); await settle(); await p.reload(); await p.waitForSelector('.capture'); await p.waitForTimeout(400); ok('hiding the steps lasts', !(await p.locator('.welcome').count()));
+
+    await open('insights/results/add'); const png = await p.screenshot(); await p.locator('.sheet input[type=file]').setInputFiles({ name: 'insights.png', mimeType: 'image/png', buffer: png });
+    await p.waitForSelector('text=Check these', { timeout: 10_000 }); ok('a screenshot fills in the figures', (await field('Views').inputValue()) === '12300' && (await field('Likes').inputValue()) === '1204' && (await field('Average seconds watched').inputValue()) === '7' && (await field('Saves').inputValue()) === ''); await p.waitForTimeout(300); await shot('first-numbers');
+    await field('What was it?').fill('Roof song'); await field('Views').fill('12400'); await press('Save these numbers'); await p.waitForSelector('table.posts >> text=Roof song'); ok('her corrected number is what counts', /12,400/.test(await main()));
+    ok('the screenshot isn’t kept', !(await p.evaluate(async () => (await (await fetch('/api/files')).json()).files.length)));
+
+    await sync([{ kind: 'deal', id: 'q1', brand: 'Leaf Tea', stage: 'Talking', updatedAt: Date.now() - 8 * 864e5 }, { kind: 'deal', id: 'q2', brand: 'Fresh Co', stage: 'Talking', updatedAt: Date.now() }]); await open('home'); await p.reload(); await p.waitForSelector('text=Leaf Tea has gone quiet'); ok('only the quiet brand is mentioned', !/Fresh Co has/.test(await main()));
+    await p.locator('.row', { hasText: 'Leaf Tea' }).click(); await p.waitForTimeout(350); await shot('first-followup'); await press('I’ve followed up'); await p.waitForTimeout(200); ok('a follow-up is noted', /^Followed up on /.test((await item('q1')).notes)); await p.keyboard.press('Escape'); await p.waitForTimeout(200); ok('and the reminder goes away', !/gone quiet/.test(await main()));
+
+    await press('Connect Instagram'); await p.waitForSelector('text=Connected as', { timeout: 10_000 });
+    for (let i = 0; i < 40 && !(await p.evaluate(async () => { const o = await (await fetch('/api/instagram/overview')).json(); return o.stats && o.imported; })); i++) await p.waitForTimeout(150);
+    blocked = true; await p.evaluate(() => fetch('/api/instagram/refresh', { method: 'POST', headers: { 'Content-Type': 'application/json', 'x-avni': '1' }, body: '{}' }));
+    for (let i = 0; i < 40 && !(await p.evaluate(async () => (await (await fetch('/api/instagram/overview')).json()).problem)); i++) await p.waitForTimeout(150);
+    await open('home'); await p.reload(); await p.waitForSelector('.notice.stuck'); ok('a block is said plainly, with the last numbers dated and kept', /hasn’t sent new numbers since/.test(await main()) && /Your Instagram, as of/.test(await main())); await p.waitForTimeout(500); await shot('first-stuck', true);
+    const wide = await p.evaluate(() => document.documentElement.scrollWidth - innerWidth); ok('it fits a phone', wide <= 0);
+    await p.setViewportSize(desktop.viewport); await p.waitForTimeout(500); await shot('first-stuck-desktop', true); errors.splice(0, errors.length, ...errors.filter((e) => !/40[09]|502/.test(e)));
+  },
   async create() {
     ok('starts with labelled samples', await p.locator('.samplebar').isVisible() && (await items('project')).every((x) => x.sample));
     await field('Capture an idea').fill('Sing to the scooter\nIt honks in tune'); await press('Save as idea'); await p.waitForTimeout(150);

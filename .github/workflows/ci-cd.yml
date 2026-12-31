@@ -18,6 +18,7 @@ concurrency:
 env:
   IMAGE: ghcr.io/${{ github.repository }}
   URL: https://avni.architgupta.tech
+  SERVER: 20.235.64.252 # the live server, asked directly so an old DNS answer can't fail or pass a release. Change it if the app moves
 
 jobs:
   test:
@@ -97,7 +98,7 @@ jobs:
       - name: Wait for the server to switch over
         run: |
           for i in $(seq 60); do
-            build=$(curl -fsS --max-time 8 "$URL/api/health" | jq -r .build) || build=unreachable
+            build=$(curl -fsS --max-time 8 --resolve "${URL#https://}:443:$SERVER" "$URL/api/health" | jq -r .build) || build=unreachable
             echo "$i: live is ${build:-unknown}"
             [ "$build" = "$GITHUB_SHA" ] && exit 0
             sleep 10
@@ -105,5 +106,5 @@ jobs:
           echo "::error::$URL did not switch to $GITHUB_SHA within 10 minutes"; exit 1
       - name: Private data is still private
         run: |
-          code=$(curl -s -o /dev/null -w '%{http_code}' "$URL/api/files")
+          code=$(curl -s -o /dev/null -w '%{http_code}' --resolve "${URL#https://}:443:$SERVER" "$URL/api/files")
           [ "$code" = 401 ] || { echo "::error::/api/files answered $code without signing in"; exit 1; }

@@ -43,20 +43,22 @@ handle('render', async (job, progress) => {
 
 /** Every post with numbers, from Instagram where we have it and from what she typed where we don't. */
 export function posts(): Post[] {
-  const projects = allItems('project'), manual = new Map(allItems('metric').map((m) => [m.projectId, m])), tags = new Map(allItems('posttag').map((t) => [t.id, t])), out: Post[] = [];
-  const used = new Set<string>();
+  const projects = allItems('project'), typed = allItems('metric'), manual = new Map(typed.map((m) => [m.projectId, m])), byId = new Map(typed.map((m) => [m.id, m])), tags = new Map(allItems('posttag').map((t) => [t.id, t])), out: Post[] = [];
+  const used = new Set<string>(), numbers = (m: (typeof typed)[number]) => Object.fromEntries(METRICS.filter((k) => m[k] !== '').map((k) => [k, amount(m[k])]));
   const seconds = (p?: { lengthSec: string; finalIds: string[] }) => { const n = amount(p?.lengthSec ?? ''); if (n) return n; const f = p?.finalIds[0] ? getFile(p.finalIds[0]) : undefined; return f?.type === 'video' ? f.info.duration : null; };
   for (const r of all('SELECT * FROM ig_media')) {
     const m = JSON.parse(r.data), tag = tags.get(`tag-${r.id}`);
     const p = projects.find((x) => x.igMediaId === r.id || (x.url && m.permalink && x.url.split('?')[0].replace(/\/$/, '') === m.permalink.replace(/\/$/, ''))) ?? projects.find((x) => x.id === tag?.projectId);
     if (p) used.add(p.id);
+    // What she entered counts until Instagram sends something newer.
+    const mine = (p && manual.get(p.id)) || byId.get(`metric-${r.id}`), own = mine && !mine.sample && mine.updatedAt > r.fetched && Object.keys(numbers(mine)).length ? mine : undefined;
     const at = Date.parse(String(m.timestamp).replace(/\+0000$/, 'Z')), type = m.media_product_type === 'STORY' ? 'Story' : m.media_type === 'CAROUSEL_ALBUM' ? 'Carousel' : m.media_type === 'VIDEO' ? 'Reel' : 'Photo';
-    out.push({ key: r.id, title: p?.title || (m.caption ?? '').split('\n')[0].slice(0, 90) || `${type} from ${dayIn(at)}`, date: dayIn(at), time: new Date(at).toLocaleTimeString('en-GB', { timeZone: TZ, hour: '2-digit', minute: '2-digit' }), pillar: p?.pillar || tag?.pillar || '', series: p?.series || tag?.series || '', format: type, hookType: p?.hookType || tag?.hookType || '', lengthSec: seconds(p), brand: !!p?.dealId, metrics: JSON.parse(r.metrics), skipRate: JSON.parse(r.metrics).skipRate, source: 'Instagram', updatedAt: new Date(r.fetched).toISOString(), sample: false, projectId: p?.id ?? '', igMediaId: r.id, url: m.permalink ?? '' });
+    out.push({ key: r.id, title: p?.title || (m.caption ?? '').split('\n')[0].slice(0, 90) || `${type} from ${dayIn(at)}`, date: dayIn(at), time: new Date(at).toLocaleTimeString('en-GB', { timeZone: TZ, hour: '2-digit', minute: '2-digit' }), pillar: p?.pillar || tag?.pillar || '', series: p?.series || tag?.series || '', format: type, hookType: p?.hookType || tag?.hookType || '', lengthSec: seconds(p), brand: !!p?.dealId, metrics: { ...JSON.parse(r.metrics), ...(own && numbers(own)) }, skipRate: JSON.parse(r.metrics).skipRate, source: own ? 'Entered by you' : 'Instagram', updatedAt: new Date(own ? own.updatedAt : r.fetched).toISOString(), sample: false, projectId: p?.id ?? '', igMediaId: r.id, url: m.permalink ?? '' });
   }
   for (const p of projects) {
     const m = manual.get(p.id);
     if (used.has(p.id) || p.stage !== 'Published') continue;
-    out.push({ key: p.id, title: p.title || 'Untitled', date: p.publishedOn || p.date || m?.date || '', time: p.time, pillar: p.pillar, series: p.series, format: p.format, hookType: p.hookType, lengthSec: seconds(p), brand: !!p.dealId, metrics: m ? Object.fromEntries(METRICS.filter((k) => m[k] !== '').map((k) => [k, amount(m[k])])) : {}, source: 'Entered by you', updatedAt: m ? new Date(m.updatedAt).toISOString() : '', sample: !!p.sample, projectId: p.id, igMediaId: '', url: p.url });
+    out.push({ key: p.id, title: p.title || 'Untitled', date: p.publishedOn || p.date || m?.date || '', time: p.time, pillar: p.pillar, series: p.series, format: p.format, hookType: p.hookType, lengthSec: seconds(p), brand: !!p.dealId, metrics: m ? numbers(m) : {}, source: 'Entered by you', updatedAt: m ? new Date(m.updatedAt).toISOString() : '', sample: !!p.sample, projectId: p.id, igMediaId: '', url: p.url });
   }
   return out.sort((a, b) => b.date.localeCompare(a.date));
 }

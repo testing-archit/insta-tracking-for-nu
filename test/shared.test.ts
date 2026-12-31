@@ -1,11 +1,11 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { cuesFromWords, cutsFromSilence, retime, snap, timecode, toCsv, toEdl, toSrt, toVtt } from '../shared/edit.ts';
-import { bestTimes, pace, remakes, winners, workload } from '../shared/grow.ts';
+import { bestTimes, pace, quiet, remakes, winners, workload } from '../shared/grow.ts';
 import { eventsOf } from '../shared/plan.ts';
 import { KEY_DATES, KNOWN_UNTIL } from '../shared/dates.ts';
 import { judge, midiFrom, noteName, NOTES } from '../src/pitch.ts';
-import { compare, facts, postFacts, median, type Post } from '../shared/results.ts';
+import { compare, facts, postFacts, median, readFigure, type Post } from '../shared/results.ts';
 
 const cut = (start: number, end: number, keep = true, label = '') => ({ id: `${start}`, start, end, keep, label });
 test('subtitles are ordered, timed and drop empty lines', () => {
@@ -93,4 +93,13 @@ test('a take is judged against her own tuning, not a piano', () => {
   const good = sing(tune.map((n) => n + 0.3)), a = judge(good.f, hop, good.s); assert.ok(a.inTune > 0.99, `${a.inTune}`); assert.ok(Math.abs(a.drift!) < 1); assert.equal(a.beat && Math.round(a.beat.bpm), 120); assert.ok(a.beat!.ms < 15); assert.deepEqual([noteName(a.low), noteName(a.high)], ['C4', 'G4']);
   const off = sing(tune.map((n, i) => n + (i % 3 === 0 ? 0.4 : 0))), b = judge(off.f, hop, off.s); assert.ok(b.inTune < 0.8, `${b.inTune}`);
   const flat = sing(tune.map((n, i) => n - (i / 24) * 0.4)), c = judge(flat.f, hop, flat.s); assert.ok(c.drift! < -20 && c.drift! > -35, `${c.drift}`);
+});
+
+test('figures are read the way Instagram writes them', () => {
+  assert.deepEqual(['12.3K', '1,204', '1.2 lakh', '3M', '987', '45%', 'lots', ''].map((x) => readFigure(x)), ['12300', '1204', '120000', '3000000', '987', '', '', '']);
+  assert.deepEqual(['0:07', '7.4s', '1m 5s', '12 sec', '1:02:03', 'x'].map((x) => readFigure(x, true)), ['7', '7.4', '65', '12', '3723', '']);
+});
+test('only brands still being talked to count as quiet, longest first', () => {
+  const now = Date.now(), d = (brand: string, stage: string, days: number, sample = false) => ({ brand, stage, sample, updatedAt: now - days * 864e5 });
+  assert.deepEqual(quiet([d('A', 'Talking', 6), d('B', 'Inquiry', 9), d('C', 'Agreed', 30), d('D', 'Talking', 4), d('E', 'Talking', 20, true)], now).map((x) => [x.deal.brand, x.days]), [['B', 9], ['A', 6]]);
 });

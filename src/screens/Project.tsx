@@ -79,7 +79,7 @@ export function ProjectPage({ id }: { id: string }) {
 }
 export function Numbers({ p }: { p: Project }) {
   const m = useItem('metric', `metric-${p.id}`);
-  return <section id="numbers"><h2>How it did</h2><p className="lead">{p.igMediaId ? 'Instagram updates these for you. Anything you type here is used only if Instagram has no numbers.' : 'Copy these from the post’s insights on Instagram. Leave out what you don’t have.'}</p>
+  return <section id="numbers"><h2>How it did</h2><p className="lead">{p.igMediaId ? 'Instagram updates these for you. Anything you type here is used until Instagram sends newer numbers.' : 'Copy these from the post’s insights on Instagram. Leave out what you don’t have.'}</p>
     <Field label="Link to the post" type="url" value={p.url} onChange={(url) => save('project', p.id, { url })} />
     <div className="numbers">{METRICS.map((k) => <Field key={k} label={METRIC_NAMES[k]} inputMode="numeric" value={m?.[k] ?? ''} onChange={(v) => save('metric', `metric-${p.id}`, { projectId: p.id, date: today(), [k]: v, sample: p.sample })} />)}<Field label="Length in seconds" inputMode="numeric" value={p.lengthSec} onChange={(lengthSec) => save('project', p.id, { lengthSec })} /></div>
     {m && <p className="hint">Entered by you, updated {ago(m.updatedAt)}.</p>}</section>;

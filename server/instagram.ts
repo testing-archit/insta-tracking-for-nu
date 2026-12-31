@@ -24,6 +24,7 @@ async function request(url: string, init: RequestInit = {}): Promise<any> {
   if (!res.ok || j?.error || j?.error_type) {
     const code = j?.error?.code ?? res.status, text = j?.error?.error_user_msg || j?.error?.message || j?.error_message || `Instagram returned an error (${res.status}).`;
     if ([4, 17, 32, 613, 80002].includes(code)) setSetting('ig_rest', String(Date.now() + 60 * 60_000)); // Meta's limit on calls: background checks wait an hour
+    if (/API access blocked/i.test(text)) setSetting('ig_problem', 'Meta has blocked this app’s access to Instagram, so nothing new is coming in. Check the app at developers.facebook.com.');
     if (code === 190) setSetting('ig_problem', 'Instagram signed this app out. Connect again to carry on.');
     throw new IgError(plain(text), code, res.status >= 500);
   }
