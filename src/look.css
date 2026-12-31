@@ -300,3 +300,7 @@ main > :has(~ .project) { position: relative; z-index: 1; } main:has(.project-to
 /* A note about something not here yet is a plain tinted line, not a dashed box */
 .missing { border: 0; background: var(--tint); } .hero .missing { background: #ffffff12; }
 [data-theme=dark] .face { background: var(--mist); }
+
+/* Her photos: on a computer all of them stand at the top of Home, today's the widest; the corner of the sidebar has today's too */
+.her-photos { display: none; } .signed > i { overflow: hidden; grid-template: 100% / 100%; } .signed > i img { grid-area: 1 / 1; width: 100%; height: 100%; object-fit: cover; }
+@media (min-width: 900px) { .her-photos { display: flex; gap: 8px; } .her-photos img { width: 76px; height: 104px; border-radius: 12px; object-fit: cover; object-position: 50% 25%; } .her-photos img:first-child { width: 132px; } }

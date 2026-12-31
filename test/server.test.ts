@@ -491,7 +491,7 @@ test('daily numbers, who watches, active hours and stories are kept as Instagram
     return m.split(',').includes('replies') ? no() : say({ data: m.split(',').map((name) => ({ name, total_value: { value: name === 'views' ? 9 : 1 } })) }); });
   try {
     for (const j of ['ig-account', 'ig-days', 'ig-watch']) mods.jobs.enqueue(j, 'instagram');
-    await until(async () => { const x = (await call('GET', '/api/instagram/overview')).json; return x.daily.length === 90 && x.stats?.online && x.stories.length; });
+    await until(async () => { const x = (await call('GET', '/api/instagram/overview')).json; return x.daily.length === 90 && x.stats?.online && x.stories[0]?.metrics.tap_exit !== undefined; });
     await until(() => mods.jobs.latest('ig-days', 'instagram').status === 'done');
     const o = (await call('GET', '/api/instagram/overview')).json, last = o.daily.at(-1);
     assert.deepEqual([last.views, last.likes, 'replies' in last, 'reach' in last], [9, 1, false, false], 'a number Instagram refused is left out, and the rest still arrive');

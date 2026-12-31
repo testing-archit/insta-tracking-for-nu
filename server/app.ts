@@ -44,9 +44,9 @@ async function icon(size: number) {
   return out;
 }
 /** Her photos take turns, one a day in India: square files named face-1.jpg, face-2.jpg… that live with the data, never in the repo. */
-const todaysFace = () => {
+const todaysFace = (ahead = 0) => {
   const dir = path.join(DATA, 'ig'), all = fs.existsSync(dir) ? fs.readdirSync(dir).filter((f) => /^face-\d+\.jpg$/.test(f)).sort() : [];
-  return all.length ? path.join(dir, all[Math.floor((Date.now() + 5.5 * 3_600_000) / 86_400_000) % all.length]) : null;
+  return ahead < Math.max(1, all.length) && all.length ? path.join(dir, all[(Math.floor((Date.now() + 5.5 * 3_600_000) / 86_400_000) + ahead) % all.length]) : null;
 };
 async function tabIcon() {
   const face = todaysFace(); if (!face) return icon(64);
@@ -64,7 +64,7 @@ const routes: Route[] = [
   ['GET', /^\/api\/photo$/, ({ req, res }) => files.serve(req, res, FACE, 'image/jpeg'), 'open'],
   ['GET', /^\/api\/icon\/today\.png$/, async ({ req, res }) => files.serve(req, res, await tabIcon(), 'image/png'), 'open'],
   // Nothing at all, not an error, when no photos have been picked: the page shows initials instead.
-  ['GET', /^\/api\/photo\/today$/, ({ req, res }) => { const face = todaysFace(); if (face) return files.serve(req, res, face, 'image/jpeg'); res.writeHead(204, { 'Cache-Control': 'no-store' }); res.end(); }],
+  ['GET', /^\/api\/photo\/(?:today|next\/([1-9]))$/, ({ req, res, p }) => { const face = todaysFace(Number(p[0] ?? 0)); if (face) return files.serve(req, res, face, 'image/jpeg'); res.writeHead(204, { 'Cache-Control': 'no-store' }); res.end(); }],
   ['GET', /^\/api\/icon\/(64|180|192|512)\.png$/, async ({ req, res, p }) => files.serve(req, res, await icon(Number(p[0])), 'image/png'), 'open'],
   ['GET', /^\/api\/health$/, () => { one('SELECT 1'); return { ok: true, build: process.env.BUILD || 'local' }; }, 'open'],
   ['POST', /^\/api\/login$/, ({ req, res, body }) => people.login(req, res, body), 'open'],

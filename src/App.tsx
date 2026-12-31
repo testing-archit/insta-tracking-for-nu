@@ -32,6 +32,8 @@ const SCREENS: Record<string, { Screen: ComponentType<{ route: string[] }>; need
 };
 const readRoute = () => { const r = location.hash.replace(/^#\//, '').split('/').map(decodeURIComponent); return `${r[0]}/${r[1]}` === 'insights/comments' ? ['instagram', 'comments'] : Object.hasOwn(SCREENS, r[0]) ? r : ['home']; };
 
+/** Her photo of the day, or one of the days after it. It takes itself away when there is none. */
+const Face = ({ ahead = 0 }: { ahead?: number }) => <img src={`/api/photo/${ahead ? `next/${ahead}` : 'today'}?${today()}`} alt="" loading="lazy" onError={(e) => e.currentTarget.remove()} />;
 export const initials = (name: string) => name.split(' ').filter(Boolean).map((x) => x[0]).slice(0, 2).join('').toUpperCase();
 /** The short address of a place. */
 const door = (p: Place) => p.main[0][0].split('/')[0];
@@ -41,7 +43,7 @@ function Nav({ route }: { route: string[] }) {
   const p = ig?.connected ? ig.profile : null, who = <a className="who" href="#/home">{p?.picture && <img src="/api/instagram/picture" alt="" />}<span><b>Avni’s Studio</b>{p && p.followers !== null && <small>{n0(p.followers)} followers</small>}</span></a>;
   return (
     <>
-      <div className="sidebar">{who}<SideTools /><SideNav me={me} route={route} link={link} /><div className="day-photo"><img src={`/api/photo/today?${today()}`} alt="" onError={(e) => e.currentTarget.remove()} /></div><div className="foot">{(!p || ig?.problem) && can(me, 'admin') && <Account />}{me && <a className="signed" href="#/profile/account" aria-current={here === 'you' ? 'page' : undefined}><i aria-hidden="true">{initials(me.name)}</i><span>{me.name}<small>Settings and more</small></span></a>}</div></div>
+      <div className="sidebar">{who}<SideTools /><SideNav me={me} route={route} link={link} /><div className="day-photo"><Face /></div><div className="foot">{(!p || ig?.problem) && can(me, 'admin') && <Account />}{me && <a className="signed" href="#/profile/account" aria-current={here === 'you' ? 'page' : undefined}><i aria-hidden="true">{initials(me.name)}<Face /></i><span>{me.name}<small>Settings and more</small></span></a>}</div></div>
       <nav className="tabbar" aria-label="Sections">{mine.map(link)}</nav>
     </>
   );
@@ -49,7 +51,7 @@ function Nav({ route }: { route: string[] }) {
 /** The top of a page. On a phone, Home also carries search and the way to her settings. */
 export function Head({ title, children, action }: { title?: string; children?: ReactNode; action?: ReactNode }) {
   const me = useMe(), route = readRoute(), place = placeOf(route), page = pageOf(route);
-  return <header className="head"><div>{/* A phone has the tabs to say which page this is; a computer says it here. */}<h1>{title ?? (page && page !== place.name ? <><span className="on-phone">{place.name}</span><span className="on-computer">{page}</span></> : place.name)}</h1>{children && <p>{children}</p>}</div><div className="ev-acts">{action}{place.key === 'home' && <><SearchButton />{me && <a className="my-door" href="#/profile/account" aria-label="Your account and settings">{initials(me.name)}<img src={`/api/photo/today?${today()}`} alt="" onError={(e) => e.currentTarget.remove()} /></a>}</>}</div></header>;
+  return <header className="head"><div>{/* A phone has the tabs to say which page this is; a computer says it here. */}<h1>{title ?? (page && page !== place.name ? <><span className="on-phone">{place.name}</span><span className="on-computer">{page}</span></> : place.name)}</h1>{children && <p>{children}</p>}</div><div className="ev-acts">{action}{place.key === 'home' && <><div className="her-photos">{[0, 1, 2, 3, 4].map((n) => <Face key={n} ahead={n} />)}</div><SearchButton />{me && <a className="my-door" href="#/profile/account" aria-label="Your account and settings">{initials(me.name)}<Face /></a>}</>}</div></header>;
 }
 function SampleBar({ home }: { home: boolean }) {
   const prefs = usePrefs(), projects = useAll('project'), ideas = useAll('idea'), any = [...projects, ...ideas].some((x) => x.sample);
