@@ -361,5 +361,5 @@ try {
 } catch (e) { ok(`stopped: ${(e as Error).message.split('\n').slice(0, 9).join(' | ')}`, false); await shot(`${part}-stopped`).catch(() => {}); }
 ok(`no browser errors${errors.length ? `: ${[...new Set(errors)].slice(0, 5).join(' | ')}` : ''}`, !errors.length);
 const serious = log.split('\n').filter((l) => /Error|at .*\.ts/.test(l)); if (serious.length) console.log(serious.slice(0, 8).join('\n'));
-insta.close(); await browser.close(); server.kill('SIGTERM'); fs.rmSync(dir, { recursive: true, force: true });
+await ctx.unrouteAll({ behavior: 'ignoreErrors' }); insta.close(); await browser.close(); server.kill('SIGTERM'); fs.rmSync(dir, { recursive: true, force: true });
 process.exit(bad ? 1 : 0);
