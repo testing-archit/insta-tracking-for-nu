@@ -56,7 +56,7 @@ export function Film({ year, name, onDone }: { year: number; name: string; onDon
   return <dialog ref={box} className="nyf" aria-label={`Your ${was}`} onCancel={(e) => { e.preventDefault(); onDone(); }} onKeyDown={(e) => { if (/^(TEXTAREA|AUDIO)$/.test((e.target as HTMLElement).tagName)) return; if (e.key === 'ArrowRight') go(1); if (e.key === 'ArrowLeft') go(-1); }}>
     <div className="nyf-top"><div className="nyf-dots" role="img" aria-label={`${at + 1} of ${list.length}`}>{list.map((_, i) => <i key={i} className={i <= at ? 'on' : ''} />)}</div><button className="btn small" onClick={onDone}>Close</button></div>
     <div key={`${at}-${s.kind}`} ref={stage} tabIndex={-1} className={`nyf-stage k-${s.kind}`} onClick={(e) => { if (!last && s.kind !== 'wish' && !(e.target as HTMLElement).closest('button, audio, textarea, label')) go(1); }}><View s={s} year={year} name={name} letter={letter} x={extras.data} onExtras={extras.setData} /></div>
-    <div className="nyf-foot">{at > 0 ? <button className="btn" onClick={() => go(-1)}>Back</button> : <span />}{last ? <button className="btn solid" onClick={onDone}>Done</button> : <button className="btn solid" disabled={!ready} onClick={() => go(1)}>{s.kind === 'intro' ? (ready ? 'Start' : 'Getting it ready…') : 'Next'}</button>}</div>
+    <div className="nyf-foot">{at > 0 ? <button className="btn" onClick={() => go(-1)}>Back</button> : <span />}{last ? (extras.data?.lanterns ? <a className="btn solid" href="/api/newyear/lanterns">There’s one more thing</a> : <button className="btn solid" onClick={onDone}>Done</button>) : <button className="btn solid" disabled={!ready} onClick={() => go(1)}>{s.kind === 'intro' ? (ready ? 'Start' : 'Getting it ready…') : 'Next'}</button>}</div>
   </dialog>;
 }
 

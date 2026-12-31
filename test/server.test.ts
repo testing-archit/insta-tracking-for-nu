@@ -126,6 +126,12 @@ test('a team member gets only what an admin switched on', async () => {
   // Both admins can read the letter. A team member never gets it.
   assert.equal((await call('POST', `/api/team/${id}`, { role: 'admin' })).status, 200); await as(ed, async () => assert.equal((await call('POST', '/api/sync', { since: 0, changes: [] })).json.letter, 'Only for her'));
   assert.equal((await call('POST', `/api/team/${id}`, { role: 'member' })).status, 200); await as(ed, async () => assert.equal((await call('POST', '/api/sync', { since: 0, changes: [] })).json.letter, ''));
+  // The tutorial is the same: admins only, sent in pieces so a phone can play it, and nothing is said when there is no file.
+  assert.equal((await call('GET', '/api/tutorial')).json.ready, false); assert.equal((await call('GET', '/api/tutorial/video')).status, 404);
+  fs.writeFileSync(path.join(dir, 'tutorial.mp4'), 'made-up video'); assert.equal((await call('GET', '/api/tutorial')).json.ready, true);
+  const piece = await call('GET', '/api/tutorial/video', undefined, { range: 'bytes=0-6' }); assert.equal(piece.status, 206); assert.equal(piece.headers.get('content-range'), 'bytes 0-6/13');
+  await as(ed, async () => { for (const u of ['/api/tutorial', '/api/tutorial/video']) assert.equal((await call('GET', u)).status, 403); }); await as('', async () => assert.equal((await call('GET', '/api/tutorial/video')).status, 401));
+  fs.rmSync(path.join(dir, 'tutorial.mp4'));
   assert.equal((await call('POST', `/api/team/${id}`, { access: ['money'] })).status, 200);
   await as(ed, async () => { assert.ok((await kinds()).has('deal'), 'counts at once'); assert.equal((await call('GET', '/api/comments')).status, 403); });
   // A forgotten password: the old one works until the link is used, then every device is signed out.

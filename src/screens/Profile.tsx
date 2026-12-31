@@ -8,6 +8,7 @@ import { ShareFile } from '../areas/everyday-share';
 import { ago, clearSamples, forget, fromIso, loadSamples, save, sync, today, useItem, useLetter, useMe, usePrefs, useUnsent, type Kit } from '../store';
 import { CalendarLink, Reminders } from '../reminders';
 import { AddToPhone } from './Welcome';
+import { TutorialButton } from './Tutorial';
 import { MotionSwitch } from '../areas/celebrate';
 import { copy, Field, Sheet, Switch, Tabs, toast, Upload } from '../ui';
 import { Setup, useConnect } from '../instagram';
@@ -93,7 +94,7 @@ function AccountPage() {
   if (!me) return null;
   return <><Head></Head>{tabs('account')}<div className="settings">
     <section><h2>You</h2><div className="person big"><i aria-hidden="true" className={me.role}>{initials(me.name)}</i><span><b>{me.name}</b><small>{me.email}</small><small>{me.role === 'admin' ? 'Admin' : 'Team member'}</small></span></div>
-      {letter && (prefs.letterOpened || !me.owner) && (reading ? <Letter text={letter} onClose={() => setReading(false)} /> : <p><button className="btn" onClick={() => setReading(true)}>{me.owner ? 'Read your letter again' : 'Read the letter'}</button></p>)}<OldLetters /><OldWishes />
+      {letter && (prefs.letterOpened || !me.owner) && (reading ? <Letter text={letter} onClose={() => setReading(false)} /> : <p><button className="btn" onClick={() => setReading(true)}>{me.owner ? 'Read your letter again' : 'Read the letter'}</button></p>)}<OldLetters /><OldWishes /><TutorialButton />
       <div className="actions"><button className="btn" disabled={unsent > 0} onClick={() => run(async () => { await sync(); await post('/api/logout'); forget(); location.href = '/'; })}>Sign out</button></div>{unsent > 0 && <Hint>You can sign out once your latest changes have synced.</Hint>}
       <MotionSwitch /><details><summary>Put it on your phone</summary><AddToPhone /></details></section>
     <LookChoice />

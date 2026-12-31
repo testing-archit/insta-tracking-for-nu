@@ -24,6 +24,7 @@ import type { Route } from './route.ts';
 import { autoTranscribe, posts } from './work.ts';
 
 
+const TUTORIAL = path.join(DATA, 'tutorial.mp4');
 const letter = () => { const f = path.join(DATA, 'letter.txt'); return fs.existsSync(f) ? fs.readFileSync(f, 'utf8').trim() : ''; };
 const takeFor = (fileId: string) => getItem('take', `take-${fileId}`);
 const review = (id: string) => {
@@ -61,6 +62,8 @@ const lockedFile = (me: Me, id: string) => !people.allowed(me, 'money') && [...a
 const routes: Route[] = [
   ['GET', /^\/api\/me$/, ({ req, res }) => { const me = people.whoIs(req); if (me) people.extend(req, res); return { me, photo: fs.existsSync(FACE) }; }, 'open'],
   // The one picture shown before signing in: her Instagram profile photo, which is public there too.
+  ['GET', /^\/api\/tutorial$/, () => ({ ready: fs.existsSync(TUTORIAL) }), 'admin'],
+  ['GET', /^\/api\/tutorial\/video$/, ({ req, res }) => files.serve(req, res, TUTORIAL, 'video/mp4'), 'admin'],
   ['GET', /^\/api\/photo$/, ({ req, res }) => files.serve(req, res, FACE, 'image/jpeg'), 'open'],
   ['GET', /^\/api\/icon\/today\.png$/, async ({ req, res }) => files.serve(req, res, await tabIcon(), 'image/png'), 'open'],
   // Nothing at all, not an error, when no photos have been picked: the page shows initials instead.
@@ -185,7 +188,7 @@ const routes: Route[] = [
     ig.disconnect(); ig.forget(); for (const k of ['agents', 'ig_owner', 'ig_test', 'calendar', 'vapid', 'sort_auto']) delSetting(k); db.exec('DELETE FROM push_devices; DELETE FROM told');
     tx(() => { for (const t of ['items', 'versions', 'files', 'jobs', 'ai_usage', 'publish_attempts']) run(`DELETE FROM ${t}`); });
     areas.wipe();
-    for (const d of ['ig', 'backups', 'letter.txt']) fs.rmSync(path.join(DATA, d), { recursive: true, force: true });
+    for (const d of ['ig', 'backups', 'letter.txt', 'tutorial.mp4']) fs.rmSync(path.join(DATA, d), { recursive: true, force: true });
     db.exec('VACUUM; PRAGMA wal_checkpoint(TRUNCATE)');
     return { ok: true };
   }, 'admin'],

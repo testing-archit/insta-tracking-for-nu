@@ -57,6 +57,7 @@ section > h3 { margin: 18px 0 6px; }
 .stats div { position: relative; background: var(--card); border: 1px solid var(--line); border-radius: 16px; padding: 14px; min-width: 0; }
 .stats dt { font-size: 14px; color: var(--soft); } .stats dt a { text-decoration: none; } .stats dt a::after { content: ''; position: absolute; inset: 0; border-radius: 16px; } .stats dd { margin: 4px 0 0; font-size: 26px; line-height: 1.2; font-weight: 600; letter-spacing: -.025em; font-variant-numeric: tabular-nums; } .stats small { display: block; font-size: 13px; line-height: 1.4; font-weight: 400; color: var(--soft); letter-spacing: 0; margin-top: 3px; }
 .stats .chip { display: grid; place-items: center; width: 36px; height: 36px; border-radius: 10px; background: var(--wash); color: var(--accent); position: absolute; top: 10px; right: 10px; } @media (max-width: 899px) { .stats .chip { width: 28px; height: 28px; border-radius: 8px; } .stats .chip svg { width: 17px; } } @media (hover: hover) { .stats div:has(a):hover { border-color: var(--over); } }
+.tutorial { display: block; width: 100%; max-height: 72vh; border-radius: 12px; background: #241229; }
 .notice { display: flex; align-items: center; justify-content: space-between; gap: 12px; font-weight: 600; background: var(--wash) !important; border-color: var(--wash-edge) !important; }
 .letter p { white-space: pre-wrap; font-size: 17px; line-height: 1.65; max-width: 62ch; margin-bottom: 18px; }
 

@@ -13,6 +13,7 @@ import { Answer, Formats, Hero, Latest, Places, Small, useOverview, Watchers } f
 import { KEY_DATES } from '../../shared/dates';
 import { quiet, workload } from '../../shared/grow';
 import { Welcome } from './Welcome';
+import { TutorialNotice } from './Tutorial';
 import { Now } from './Now';
 import { LetterWaiting } from '../areas/stage';
 import { RestNudge } from '../areas/singing-tools';
@@ -61,6 +62,7 @@ export function Home() {
       {reading ? <Letter text={letter} onClose={() => { setReading(false); savePrefs({ letterOpened: true }); }} /> : letter && me?.owner && !prefs.letterOpened && <section className="notice"><p>There’s a letter for you.</p><button className="btn solid" onClick={() => setReading(true)}>Open it</button></section>}
       {!prefs.igLater && can(me, 'admin') && <ConnectCard onLater={() => { savePrefs({ igLater: true }); toast('You can connect any time from Profile, Settings'); }} />}
       {me?.owner && (!letter || prefs.letterOpened) && !reading && <LetterWaiting />}
+      {(!letter || prefs.letterOpened) && !reading && <TutorialNotice />}
       {ig && !live && welcome}
       {!reading && !resting && <Now events={events} />}
       <RestNudge />
