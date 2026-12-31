@@ -6,10 +6,13 @@ export const size: 'phone' | 'desktop' = 'desktop';
 export const online = false;
 /** Pages for the layout tour. */
 export const pages: string[] = ['brands/quote/none', 'brands/brand/none'];
-export async function checks({ p, ctx, url, ok, open, field, press, settle, shot, items, day, watch }: Tools) {
+export async function checks({ p, ctx, url, ok, open, field, press, settle, shot, item, items, day, watch }: Tools) {
   const small = { width: 390, height: 844 }, big = { width: 1280, height: 860 }, sheet = () => p.locator('.sheet'), fits = () => p.evaluate(() => { const s = document.querySelector('.sheet')!; return s.scrollWidth <= s.clientWidth && document.documentElement.scrollWidth <= innerWidth; });
   const sync = (changes: object[]) => p.evaluate((c) => fetch('/api/sync', { method: 'POST', headers: { 'Content-Type': 'application/json', 'x-avni': '1' }, body: JSON.stringify({ since: 0, changes: c }) }).then(() => {}), changes);
   // The kit, its links and the form
+  await open('profile/kit'); const pdf = Buffer.from('%PDF-1.4\n1 0 obj<<>>endobj\ntrailer<<>>\n%%EOF'); await p.locator('.kit-pdf input[type=file]').setInputFiles({ name: 'Avni kit.pdf', mimeType: 'application/pdf', buffer: pdf }); await p.waitForSelector('.kit-pdf strong'); const pdfId = (await item('kit')).pdfId, got = await ctx.request.get(`${url}/api/files/${pdfId}/original?download`);
+  ok('the kit’s PDF can be downloaded', got.ok() && (await got.body()).equals(pdf)); ok('and shared', await p.getByRole('button', { name: 'Share Avni kit.pdf' }).isVisible()); await shot('deals-kit-pdf', true);
+  { const out = await ctx.browser()!.newContext(); ok('nobody else can open it', (await out.request.get(`${url}/api/files/${pdfId}/original`)).status() === 401); await out.close(); }
   await open('profile/kit'); await press('New link'); await field('Who is it for?').fill('Leaf Tea'); ok('a link to a private kit says it’s closed', /isn’t public/.test(await sheet().innerText()));
   await p.getByRole('switch', { name: /Private link/ }).click(); await p.getByRole('switch', { name: /Show rates on this link/ }).click(); await shot('deals-link'); await press('Done'); await settle();
   const code = (await items('kitlink'))[0].code, guest = await ctx.browser()!.newContext({ viewport: small }), q = await guest.newPage();

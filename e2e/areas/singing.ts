@@ -17,7 +17,7 @@ export async function checks({ p, dir, ok, open, field, press, shot, settle, ite
 
   // Loop, slow, keep
   await open(`music/take/${tuneId}`); await p.waitForSelector('.loops'); await p.waitForFunction(() => (document.querySelector('.player video') as HTMLVideoElement).readyState >= 1);
-  await p.locator('.wave input').fill('1'); await press('Loop starts here'); await p.locator('.wave input').fill('1.8'); await press('60%'); await press('Loop ends here'); await p.waitForTimeout(3200);
+  await p.locator('.wave input').fill('1'); await press('Loop starts here'); await p.locator('.wave input').fill('1.8'); await press('60%'); await press('Loop ends here'); await p.waitForFunction(() => /Round [2-9]/.test(document.querySelector('.loops')?.textContent ?? ''), null, { timeout: 15_000 });
   const v = await p.evaluate(() => { const m = document.querySelector('.player video') as HTMLVideoElement; return { t: m.currentTime, rate: m.playbackRate, keep: m.preservesPitch, paused: m.paused }; });
   ok(`a line loops, slower at the same pitch: ${JSON.stringify(v)} ${(await p.locator('.loops [role=status]').innerText())}`, v.t >= 0.9 && v.t <= 1.9 && v.rate === 0.6 && v.keep && !v.paused && /Round [2-9]/.test(await p.locator('.loops').innerText())); await press('Keep this loop'); await field(/Name for the loop/).fill('Hard line'); await shot('singing-loop', true);
   await press('Check this take'); await p.waitForSelector('.check', { timeout: 15_000 }); await settle(); const heard = (await item(`take-${tuneId}`)); ok('the loop and the pitch check are kept with the take', heard.loops.length === 1 && heard.loops[0].label === 'Hard line' && heard.heard?.inTune > 0);

@@ -3,12 +3,13 @@ import { useState } from 'react';
 import { can, type Me } from '../../shared/access';
 import { Head, initials } from '../App';
 import { Password } from './SignIn';
-import { post, useGet } from '../api';
+import { mb, post, useFiles, useGet, type FileRow } from '../api';
+import { ShareFile } from '../areas/everyday-share';
 import { ago, clearSamples, forget, fromIso, loadSamples, save, sync, today, useItem, useLetter, useMe, usePrefs, useUnsent, type Kit } from '../store';
 import { CalendarLink, Reminders } from '../reminders';
 import { AddToPhone } from './Welcome';
 import { MotionSwitch } from '../areas/celebrate';
-import { copy, Field, Sheet, Switch, Tabs, toast } from '../ui';
+import { copy, Field, Sheet, Switch, Tabs, toast, Upload } from '../ui';
 import { Setup, useConnect } from '../instagram';
 import { useResults, type Ig } from './Insights';
 import { offerRows, useOverview } from './Pulse';
@@ -17,7 +18,7 @@ import { KitView } from '../public/KitView';
 import { KitSharing } from '../areas/deals-kit';
 import { FirstsPage, LinkPageScreen, OldLetters } from '../areas/stage';
 import { DeletedPage, Devices, SafetyPage, TwoStep } from '../areas/safety';
-import { Empty, Hint, Pair, count, fail } from '../parts';
+import { Empty, Hint, Pair, count, dm, fail } from '../parts';
 
 const pages = (me: Me | null) => ([['kit', 'Media kit', can(me, 'money')], ['links', 'Link page', can(me, 'money')], ['firsts', 'Firsts', !!me?.owner], ['voice', 'My voice', true], ['account', 'Your account', true], ['settings', 'Settings', can(me, 'admin')], ['safety', 'Safety', can(me, 'admin')], ['deleted', 'Recently deleted', true]] as [string, string, boolean][]).filter((x) => x[2]).map(([a, b]): [string, string] => [a, b]);
 const tabs = (at: string) => <Tabs base="profile" at={at} />;
@@ -41,12 +42,18 @@ function KitScreen() {
   const shown = f == null ? '' : f.toLocaleString('en-IN'), stale = shown && k && k.stats.find((s) => s.label === 'Followers')?.value !== shown;
   return <><Head action={k && <button className="btn solid" onClick={() => setEditing(true)}>Edit media kit</button>}>Ready to send to brands.</Head>{tabs('kit')}
     {k ? <div className="cols"><KitView k={{ ...k, rates: k.rates.map((r) => (k.showRates ? r : { what: r.what })) }} />
-      <section className="noprint"><h2>Share it</h2>
+      <div><KitPdf k={k} set={set} /><section className="noprint"><h2>Share the page</h2>
       <div className="noprint">{stale && <p className="offline">Instagram says you have {shown} followers. <button className="btn small" onClick={() => set({ stats: [{ label: 'Followers', value: shown }, ...k.stats.filter((s) => s.label !== 'Followers')], statsDate: today() })}>Update the kit</button></p>}
         {fresh.length > 2 && k.stats.length < fresh.length && <p className="offline">Put your Instagram numbers on it: {fresh.slice(0, 8).map(([a]) => a.toLowerCase()).join(', ')}. <button className="btn small" onClick={() => { const old = k.stats, day = k.statsDate; set({ stats: fresh.map(([label, value]) => ({ label, value })), statsDate: today() }); toast('Numbers added. You can edit or remove any of them.', () => set({ stats: old, statsDate: day })); }}>Add them</button></p>}
-        <div className="actions"><button className="btn" onClick={() => print()}>Save as PDF</button>{k.published && <button className="btn" onClick={() => copy(link, 'Link copied')}>Copy link for brands</button>}</div>
-        <Switch label="Make my media kit public" hint={k.published ? `Anyone with the link can see it: ${link}` : 'Only you can see it now.'} on={k.published} onChange={(published) => set({ published })} /><Switch label="Show my rates on it" on={k.showRates} onChange={(showRates) => set({ showRates })} /></div></section></div> : <><Empty>There’s no media kit yet.</Empty><button className="btn solid" onClick={() => { set({ published: false, showRates: false, name: 'Avni', handle: 'damnitavni', city: '', bio: '', about: '', email: '', photo: '', stats: [], statsDate: '', work: [], rates: [] }); setEditing(true); }}>Start one</button></>}
+        <div className="actions"><button className="btn" onClick={() => print()}>Print this page</button>{k.published && <button className="btn" onClick={() => copy(link, 'Link copied')}>Copy link for brands</button>}</div>
+        <Switch label="Make my media kit public" hint={k.published ? `Anyone with the link can see it: ${link}` : 'Only you can see it now.'} on={k.published} onChange={(published) => set({ published })} /><Switch label="Show my rates on it" on={k.showRates} onChange={(showRates) => set({ showRates })} /></div></section></div></div> : <><Empty>There’s no media kit yet.</Empty><button className="btn solid" onClick={() => { set({ published: false, showRates: false, name: 'Avni', handle: 'damnitavni', city: '', bio: '', about: '', email: '', photo: '', stats: [], statsDate: '', work: [], rates: [] }); setEditing(true); }}>Start one</button></>}
     {k && <KitSharing k={k} />}{editing && k && <KitSheet k={k} set={set} onClose={() => setEditing(false)} />}</>;
+}
+/** The designed PDF, ready to send. It stays behind her sign-in even when the kit page is public. */
+function KitPdf({ k, set }: { k: Kit; set: (p: Partial<Kit>) => void }) {
+  const { data, reload } = useFiles(), f = data?.files.find((x) => x.id === k.pdfId), put = (x: FileRow) => { if (x.mime !== 'application/pdf') { toast('That isn’t a PDF. Choose the kit as a PDF.'); return; } set({ pdfId: x.id, pdfDate: today() }); void reload(); toast('Your PDF is saved here'); };
+  return <section className="noprint kit-pdf"><h2>PDF for brands</h2>{f ? <><p><strong>{f.name}</strong><small>{mb(f.size)}{k.pdfDate && `, added ${dm(k.pdfDate)}. Numbers in it are from then`}</small></p><div className="actions"><a className="btn" href={`/api/files/${f.id}/original?download`} download={f.name}>Download PDF</a><ShareFile f={f} /><Upload accept="application/pdf,.pdf" label="Replace it" multiple={false} onDone={put} /></div><Hint>Only people with access to Brands can open it here. Send it to a brand yourself.</Hint></>
+    : data && <><p className="lead">Keep the finished kit here, ready to send from your phone.</p><Upload accept="application/pdf,.pdf" label="Add the PDF" multiple={false} onDone={put} /></>}</section>;
 }
 export function Pairs<T extends object>({ title, rows, a, b, add, onChange }: { title: string; rows: T[]; a: [keyof T & string, string]; b: [keyof T & string, string]; add: string; onChange: (r: T[]) => void }) {
   const put = (i: number, key: string, v: string) => onChange(rows.map((r, n) => (n === i ? { ...r, [key]: v } : r)));

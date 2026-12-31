@@ -43,7 +43,7 @@ async function icon(size: number) {
 }
 const NOT_YOURS = 'You don’t have access to this. An admin can switch it on under Team.', MONEY_TASKS = ['contract', 'inquiry', 'dealreply'];
 /** A contract's pages are as private as the contract, and so are permission proof, tax certificates and receipts. */
-const lockedFile = (me: Me, id: string) => !people.allowed(me, 'money') && [...allItems('contract'), ...allItems('permission'), ...allItems('taxcert'), ...allItems('money')].some((c) => c.fileIds.includes(id));
+const lockedFile = (me: Me, id: string) => !people.allowed(me, 'money') && [...allItems('contract'), ...allItems('permission'), ...allItems('taxcert'), ...allItems('money')].some((c) => c.fileIds.includes(id)) || (!people.allowed(me, 'money') && getItem('kit', 'kit')?.pdfId === id);
 
 const routes: Route[] = [
   ['GET', /^\/api\/me$/, ({ req, res }) => { const me = people.whoIs(req); if (me) people.extend(req, res); return { me, photo: fs.existsSync(FACE) }; }, 'open'],

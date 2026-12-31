@@ -270,3 +270,4 @@ main .project-top { background: var(--night); box-shadow: 0 0 0 100vmax var(--ni
 .project-top .back, .project-top .next { color: #a9c3c5; } .project-top .back:hover { color: #fff; } .project-top .next b { color: #fff; } .project-top .title { color: #fff; } .project-top .title::placeholder { color: #86a5a8; } .project-top .title:focus { box-shadow: 0 2px 0 #ffbe4d; } .project-top :focus-visible { outline-color: #ffbe4d; } .project-top .sample { color: #cfe2e1; border-color: #4b7a82; background: none; }
 main > :has(~ .project) { position: relative; z-index: 1; } main:has(.project-top) > .samplebar { background: #14444d; color: #bcd2d3; } main:has(.project-top) > .samplebar .btn { color: #fff; }
 .up-next > .section-head { padding: 10px 10px 0; } .up-next > .empty { padding: 4px 10px 14px; }
+.kit-pdf strong { display: block; overflow-wrap: anywhere; } .kit-pdf small { display: block; color: var(--soft); font-size: 14px; } .kit-pdf p { margin-bottom: 12px; }
