@@ -1,6 +1,7 @@
 // The New Year film: her year, then a wish and a letter, one tap at a time. Only the owner sees it.
 import { useEffect, useMemo, useRef, useState, type CSSProperties, type ReactNode } from 'react';
 import { followerDays, recap } from '../../shared/areas/learning-sums';
+import { season } from '../../shared/areas/celebrate';
 import { opensOn, paidBy, slides, type FilmExtras, type Slide, type Wish } from '../../shared/areas/newyear';
 import { post, useGet } from '../api';
 import { count, fail, full, n0 } from '../parts';
@@ -62,8 +63,13 @@ export function Film({ year, name, onDone }: { year: number; name: string; onDon
 function Opened({ w }: { w: Wish }) { const [open, setOpen] = useState(false); return open ? <blockquote className="nyf-said">{w.text}</blockquote> : <button className="btn small" onClick={() => setOpen(true)}>Open your {w.year} wish</button>; }
 /** On the New Year band, once a sealed wish has reached its day. */
 export function WishOpen() { const w = useExtras().data?.wishes.find((x) => x.text); return w ? <Opened key={w.year} w={w} /> : null; }
+/** A page of its own, from midnight on. It has its own way back. */
+export function Lanterns() {
+  const me = useMe(), there = useExtras(!!me?.owner).data?.lanterns;
+  return there && season((window as any).avniNow?.() ?? Date.now())?.phase !== 'countdown' ? <a className="btn small" href="/api/newyear/lanterns">2027 lanterns</a> : null;
+}
 /** Under Your account: sealed ones by date, opened ones to read. */
 export function OldWishes() {
   const me = useMe(), all = useExtras(!!me?.owner).data?.wishes ?? [];
-  return all.length ? <ul className="nyf-wishes">{all.map((w) => <li key={w.year}>{w.text ? <Opened w={w} /> : `Your ${w.year} wish is sealed until ${full(w.opens)}.`}</li>)}</ul> : null;
+  return <><Lanterns />{all.length > 0 && <ul className="nyf-wishes">{all.map((w) => <li key={w.year}>{w.text ? <Opened w={w} /> : `Your ${w.year} wish is sealed until ${full(w.opens)}.`}</li>)}</ul>}</>;
 }

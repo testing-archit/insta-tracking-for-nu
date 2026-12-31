@@ -25,5 +25,9 @@ export async function checks({ p, ctx, dir, ok, shot, open, press, local, day, i
   await press('Your 2026'); await film.waitFor(); await p.keyboard.press('Escape'); await gone(); ok('it opens again from Home, and Escape closes it', true);
   await press('Play it again'); await p.waitForSelector('.party-year'); await p.waitForTimeout(400); await p.keyboard.press('Escape'); await p.waitForTimeout(700); ok('closing the fireworks skips the film', !(await film.count()));
   await open('profile/account'); await p.waitForSelector('text=Your 2027 wish is sealed until'); await shot('film-account', true); ok('the wish is listed under her account', true);
+  await open('home'); ok('no lanterns until there is a page', !(await p.getByRole('link', { name: '2027 lanterns' }).count())); fs.writeFileSync(path.join(at, 'lanterns.html'), process.env.LANTERNS ? fs.readFileSync(process.env.LANTERNS) : '<!doctype html><title>x</title><h1></h1><a id="back" href="/">Wapas</a><script>document.querySelector("h1").textContent = "It runs"</script>');
+  await p.reload(); await p.getByRole('link', { name: '2027 lanterns' }).click(); await p.waitForFunction(() => /It runs|Avni/.test(document.querySelector('h1')?.textContent ?? '')); ok('the page opens and its script runs', true); await p.waitForTimeout(500); await shot('film-lanterns');
+  if (process.env.LANTERNS) { await p.locator('.l').first().click(); await p.click('#fly'); await p.waitForTimeout(3400); ok('a lantern flies', (await p.locator('.l.up').count()) === 1); await shot('film-lantern-up'); }
+  await p.click('#back'); await p.waitForSelector('.festive'); ok('and there is a way back', true);
   await p.setViewportSize({ width: 1280, height: 860 }); await open('home'); await press('Your 2026'); await p.getByRole('button', { name: 'Start' }).click(); await next('.k-photo'); await p.waitForTimeout(900); await shot('film-photo-desktop'); await p.keyboard.press('Escape'); await gone();
 }

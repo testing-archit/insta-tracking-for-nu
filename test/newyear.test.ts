@@ -28,13 +28,14 @@ test('brands are counted once, and only when they paid that year', () => {
 test('photos, voice and the wish are only for the owner, and the wish stays sealed', async () => {
   const dir = path.join(t.dir, 'newyear'), year = Number(new Date().toLocaleDateString('en-CA', { timeZone: 'Asia/Kolkata' }).slice(0, 4)) + 1; fs.mkdirSync(dir);
   for (const f of ['10.jpg', '2.jpg', 'voice.m4a', '.DS_Store']) fs.writeFileSync(path.join(dir, f), f); fs.writeFileSync(path.join(dir, 'captions.txt'), 'made-up-second\nmade-up-tenth\n');
-  assert.deepEqual((await t.call('GET', '/api/newyear')).json, { photos: ['made-up-second', 'made-up-tenth'], voice: true, wishes: [] });
+  assert.deepEqual((await t.call('GET', '/api/newyear')).json, { photos: ['made-up-second', 'made-up-tenth'], voice: true, lanterns: false, wishes: [] });
+  assert.equal((await t.call('GET', '/api/newyear/lanterns')).status, 404); fs.writeFileSync(path.join(dir, 'lanterns.html'), 'made-up-page'); const page = await t.call('GET', '/api/newyear/lanterns'); assert.equal(page.text, 'made-up-page'); assert.match(page.headers.get('content-security-policy')!, /^default-src 'none'/); assert.equal((await t.call('GET', '/api/newyear')).json.lanterns, true);
   assert.equal((await t.call('GET', '/api/newyear/photo/0')).text, '2.jpg'); assert.equal((await t.call('GET', '/api/newyear/photo/2')).status, 404); assert.equal((await t.call('GET', '/api/newyear/voice')).headers.get('content-type'), 'audio/mp4');
   assert.equal((await t.call('POST', '/api/newyear/wish', { year, text: ' ' })).status, 400); assert.equal((await t.call('POST', '/api/newyear/wish', { year: year + 5, text: 'x' })).status, 400);
   const sealed = await t.call('POST', '/api/newyear/wish', { year, text: 'made-up-wish' }); assert.deepEqual(sealed.json.wishes, [{ year, opens: `${year}-12-31`, text: '' }]); assert.ok(!sealed.text.includes('made-up-wish'));
   assert.equal((await t.call('POST', '/api/newyear/wish', { year, text: 'another' })).status, 409);
   t.db.run('INSERT INTO wishes VALUES (?, ?, ?)', year - 2, 'made-up-old', 1); assert.equal((await t.call('GET', '/api/newyear')).json.wishes[1].text, 'made-up-old');
-  for (const [m, u] of [['GET', '/api/newyear'], ['GET', '/api/newyear/photo/0'], ['GET', '/api/newyear/voice'], ['POST', '/api/newyear/wish']]) assert.equal((await t.call(m, u, m === 'POST' ? { year, text: 'x' } : undefined, { cookie: admin })).status, 404, u);
+  for (const [m, u] of [['GET', '/api/newyear'], ['GET', '/api/newyear/photo/0'], ['GET', '/api/newyear/voice'], ['GET', '/api/newyear/lanterns'], ['POST', '/api/newyear/wish']]) assert.equal((await t.call(m, u, m === 'POST' ? { year, text: 'x' } : undefined, { cookie: admin })).status, 404, u);
   for (const cookie of [admin, t.cookie]) assert.ok(!/made-up-/.test((await t.call('GET', '/api/export', undefined, { cookie })).text));
   assert.equal((await t.call('POST', '/api/erase', { password: t.PASS })).status, 200); assert.ok(!fs.existsSync(dir)); assert.equal(t.db.all('SELECT * FROM wishes').length, 0);
 });

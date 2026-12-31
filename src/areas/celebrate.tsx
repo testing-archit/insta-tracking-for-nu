@@ -6,7 +6,7 @@ import { useAll, useMe, useSynced } from '../store';
 import { Switch, toast } from '../ui';
 import { byItself, isCalm, isOn, setOn, useOn } from './celebrate-motion';
 import { play } from './celebrate-sky';
-import { Film, WishOpen } from './newyear';
+import { Film, Lanterns, WishOpen } from './newyear';
 
 
 /** The time. Tests can put their own clock here. */
@@ -63,7 +63,7 @@ export function NewYear() {
     {on && <section className={`festive noprint ${s.phase}`} aria-label={counting ? `Counting down to ${year}` : 'Happy New Year'}>
       <div className="specks" aria-hidden="true">{SPECKS.map((x, i) => <i key={i} style={x} />)}</div>
       {counting ? <><p><b>{year}</b> begins in</p><p className="festive-clock" role="timer" aria-label={`${Number(h)} hours ${Number(m)} minutes`}>{[[h, 'hr'], [m, 'min'], [sec, 'sec']].map(([v, u]) => <span key={u} aria-hidden="true"><b key={v}>{v}</b><small>{u}</small></span>)}</p></>
-        : <><p><b>{year}</b> Happy New Year{name && `, ${name}`}</p><span className="festive-acts">{me?.owner && <button className="btn small" onClick={() => setFilm(year)}>Your {year - 1}</button>}<button className="btn small" onClick={() => setScene({ year, from: 0 })}>Play it again</button></span></>}
+        : <><p><b>{year}</b> Happy New Year{name && `, ${name}`}</p><span className="festive-acts">{me?.owner && <button className="btn small" onClick={() => setFilm(year)}>Your {year - 1}</button>}{me?.owner && <Lanterns />}<button className="btn small" onClick={() => setScene({ year, from: 0 })}>Play it again</button></span></>}
       {me?.owner && <WishOpen />}
     </section>}
     {scene && <Party {...scene} name={name} onDone={(skipped) => { setScene(null); if (me?.owner && !skipped) setFilm(year); }} />}

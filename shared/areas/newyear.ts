@@ -2,7 +2,7 @@
 import type { recap } from './learning-sums.ts';
 
 export interface Wish { year: number; opens: string; text: string }
-export interface FilmExtras { photos: string[]; voice: boolean; wishes: Wish[] }
+export interface FilmExtras { photos: string[]; voice: boolean; lanterns?: boolean; wishes: Wish[] }
 /** A wish for a year opens on its last day. */
 export const opensOn = (year: number) => `${year}-12-31`;
 

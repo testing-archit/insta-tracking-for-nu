@@ -60,6 +60,7 @@ After the fireworks, and from Home until 7 January, the owner can tap through he
 | `1.jpg`, `2.jpg`… (jpg, png or webp, not HEIC) | photos, in the order of their names |
 | `captions.txt` | one line for each photo, in the same order; an empty line means no caption |
 | one `.m4a` or `.mp3` | the voice note |
+| `lanterns.html` | a page of its own, linked from Home and Your account from midnight. One file with everything inside it, because it can load nothing else |
 
 The wish opens on 31 December of its year. The app shows it to nobody before that, but it is in the database and its backups. The folder isn't in the backups, so keep your own copies.
 
