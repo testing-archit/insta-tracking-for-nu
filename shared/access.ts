@@ -1,3 +1,4 @@
+import { behind } from './areas/index.ts';
 import type { Kind } from './schema.ts';
 
 /** What an admin can switch on for a team member. Everything else in the studio is open to the whole team. */
@@ -15,4 +16,4 @@ export const can = (m: Pick<Me, 'role' | 'access'> | null | undefined, a: Access
 
 const BEHIND: Partial<Record<Access, Kind[]>> = { money: ['deal', 'invoice', 'money', 'contract', 'kit'], agents: ['suggestion', 'report', 'chat'] };
 /** Records that never leave the server for this person. */
-export const hiddenKinds = (m: Pick<Me, 'role' | 'access'>): Kind[] => (Object.keys(BEHIND) as Access[]).flatMap((a) => (can(m, a) ? [] : BEHIND[a]!));
+export const hiddenKinds = (m: Pick<Me, 'role' | 'access'>): Kind[] => (Object.keys(BEHIND) as Access[]).flatMap((a) => (can(m, a) ? [] : BEHIND[a]!)).concat((Object.keys(ACCESS) as Access[]).flatMap((a) => (can(m, a) ? [] : (behind(a) as Kind[]))));

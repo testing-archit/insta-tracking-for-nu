@@ -5,11 +5,12 @@ import net from 'node:net';
 import os from 'node:os';
 import path from 'node:path';
 import { chromium, type Page } from 'playwright-core';
+import { areas } from './areas/index.ts';
 
-const part = process.argv[2], dir = fs.mkdtempSync(path.join(os.tmpdir(), `avni-ui-${part}-`)), shots = process.env.SHOTS || path.join(os.tmpdir(), 'avni-shots');
+const part = process.argv[2], area = part.startsWith('area-') ? areas[part.slice(5)] : undefined, dir = fs.mkdtempSync(path.join(os.tmpdir(), `avni-ui-${part}-`)), shots = process.env.SHOTS || path.join(os.tmpdir(), 'avni-shots');
 fs.mkdirSync(shots, { recursive: true });
 const port = await new Promise<number>((r) => { const s = net.createServer().listen(0, '127.0.0.1', () => { const p = (s.address() as net.AddressInfo).port; s.close(() => r(p)); }); });
-const online = ['firstday', 'publish', 'instagram', 'inbox'].includes(part), local = `http://localhost:${port}`, url = online ? 'https://studio.test' : local;
+const online = area ? area.online : ['firstday', 'publish', 'instagram', 'inbox'].includes(part), local = `http://localhost:${port}`, url = online ? 'https://studio.test' : local;
 // A stand-in for Instagram, so the whole connect, approve and post path runs without touching a real account.
 let blocked = false; if (part === 'firstday') fs.writeFileSync(path.join(dir, 'letter.txt'), 'A made-up letter for the test.');
 const posts: string[] = [], wrote: string[] = [], fresh: object[] = [];
@@ -60,7 +61,7 @@ let bad = 0;
 const ok = (name: string, v: unknown) => { console.log(v ? '  ok   ' : '  FAIL ', name); if (!v) bad++; };
 const browser = await chromium.launch({ channel: 'chrome', args: ['--use-fake-ui-for-media-stream', '--use-fake-device-for-media-stream', '--autoplay-policy=no-user-gesture-required'] });
 const phone = { viewport: { width: 390, height: 844 }, hasTouch: true, isMobile: true }, desktop = { viewport: { width: 1280, height: 860 } };
-const ctx = await browser.newContext({ ...(['firstday', 'tour-phone', 'create', 'publish', 'instagram', 'inbox', 'making'].includes(part) ? phone : desktop), ...(online ? { serviceWorkers: 'block' as const } : {}) });
+const ctx = await browser.newContext({ ...((area ? area.size === 'phone' : ['firstday', 'tour-phone', 'create', 'publish', 'instagram', 'inbox', 'making'].includes(part)) ? phone : desktop), ...(online ? { serviceWorkers: 'block' as const } : {}) });
 if (online) {
   await ctx.route('https://studio.test/**', async (r) => { const u = new URL(r.request().url()); await r.fulfill({ response: await r.fetch({ url: local + u.pathname + u.search, maxRedirects: 0 }) }); });
   await ctx.route('https://www.facebook.com/dialog/oauth**', (r) => r.fulfill({ status: 302, headers: { location: `https://studio.test/api/instagram/callback?code=abc&state=${new URL(r.request().url()).searchParams.get('state')}` } }));
@@ -89,6 +90,7 @@ async function drag(from: string, to: string) {
   await p.mouse.move(y.x + y.width / 2, y.y + Math.min(y.height / 2, 60), { steps: 8 }); await p.mouse.up(); await p.waitForTimeout(200);
 }
 
+const tools = { p, ctx, dir, local, url, ok, shot, watch, open, field, press, settle, day, item, items, posts, wrote, fresh };
 const parts: Record<string, () => Promise<void>> = {
   async firstday() {
     const main = () => p.locator('main').innerText(), sync = (changes: object[]) => p.evaluate((c) => fetch('/api/sync', { method: 'POST', headers: { 'Content-Type': 'application/json', 'x-avni': '1' }, body: JSON.stringify({ since: 0, changes: c }) }).then(() => {}), changes);
@@ -311,7 +313,7 @@ async function tour() {
   const size = part.split('-')[1];
   await settle();
   await open('home'); await press('Connect Instagram'); await p.waitForSelector('text=Signing in isn’t switched on yet'); ok('connecting explains what is missing', (await p.locator('.sheet .status-list .no').count()) === 2); await p.waitForTimeout(400); await shot(`${part.slice(5)}-connect`); await press('Done');
-  for (const r of PAGES) {
+  for (const r of [...PAGES, ...Object.values(areas).flatMap((a) => a.pages)]) {
     await open(r); await p.waitForTimeout(250); await shot(`${size}-${r.replace(/\//g, '-')}`, true);
     const faults = await p.evaluate(() => {
       const out: string[] = [], wide = document.documentElement.scrollWidth - innerWidth;
@@ -331,7 +333,7 @@ async function tour() {
 try {
   await p.goto(fs.readFileSync(path.join(dir, 'invite.txt'), 'utf8').split('\n')[0]); await p.waitForSelector('#new-password'); if (part.startsWith('tour')) await shot(`${part.split('-')[1]}-door`);
   await p.fill('#new-password', 'test-pass-1'); await p.click('text=Save and open the studio'); await p.waitForSelector('.samplebar');
-  await (parts[part] ?? tour)();
+  await (area ? area.checks(tools) : (parts[part] ?? tour)());
 } catch (e) { ok(`stopped: ${(e as Error).message.split('\n').slice(0, 6).join(' | ')}`, false); await shot(`${part}-stopped`).catch(() => {}); }
 ok(`no browser errors${errors.length ? `: ${[...new Set(errors)].slice(0, 5).join(' | ')}` : ''}`, !errors.length);
 const serious = log.split('\n').filter((l) => /Error|at .*\.ts/.test(l)); if (serious.length) console.log(serious.slice(0, 8).join('\n'));

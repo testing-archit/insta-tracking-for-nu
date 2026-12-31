@@ -1,6 +1,7 @@
 import fs from 'node:fs';
 import path from 'node:path';
 import { DATA, HOST, PORT, ROOT } from './config.ts';
+import { often } from './areas/index.ts';
 import { backup, db, one, patchItem } from './db.ts';
 import { server } from './app.ts';
 import { useTestToken } from './instagram.ts';
@@ -20,7 +21,7 @@ const seed = path.join(ROOT, 'seed.json');
 if (!one("SELECT 1 FROM items WHERE id = 'kit'") && fs.existsSync(seed)) patchItem('kit', 'kit', JSON.parse(fs.readFileSync(seed, 'utf8')));
 
 jobs.start();
-const timer = setInterval(() => { daily(); check(); sortNew(); void remind().catch((e) => console.error('Reminders:', e)); void freshRates(); }, 5 * 60_000);
+const timer = setInterval(() => { daily(); check(); sortNew(); void remind().catch((e) => console.error('Reminders:', e)); void freshRates(); often(); }, 5 * 60_000);
 setTimeout(check, 3000).unref();
 daily();
 void useTestToken();

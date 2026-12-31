@@ -2,12 +2,13 @@ import http, { type IncomingMessage, type ServerResponse } from 'node:http';
 import fs from 'node:fs';
 import path from 'node:path';
 import { ZipFile } from 'yazl';
-import { hiddenKinds, type Access, type Me } from '../shared/access.ts';
+import { hiddenKinds, type Me } from '../shared/access.ts';
 import { retime, toCsv, toEdl, toSrt, toVtt } from '../shared/edit.ts';
 import { setLimits, usage } from './ai/provider.ts';
 import { tasks, voice } from './ai/tasks.ts';
 import { DATA, DIST, MAX_STORAGE, plain, Problem, PUBLIC_URL, SECURE } from './config.ts';
 import { all, allItems, db, delSetting, getItem, keepVersion, one, run, sync, tx } from './db.ts';
+import * as areas from './areas/index.ts';
 import * as files from './files.ts';
 import * as agents from './agents.ts';
 import * as ig from './instagram.ts';
@@ -17,11 +18,9 @@ import { faceIcon } from './media.ts';
 import { enqueue, forSubject, getJob, latest, once } from './jobs.ts';
 import * as people from './people.ts';
 import * as pub from './publish.ts';
+import type { Route } from './route.ts';
 import { autoTranscribe, posts } from './work.ts';
 
-type Ctx = { req: IncomingMessage; res: ServerResponse; q: URLSearchParams; p: string[]; body: any; me: Me };
-/** The last part says who may use it: nobody signed in needed, admins, or people with that access. Left out, anyone signed in. */
-type Route = [method: string, path: RegExp, run: (c: Ctx) => unknown, need?: 'open' | 'admin' | Access];
 
 const letter = () => { const f = path.join(DATA, 'letter.txt'); return fs.existsSync(f) ? fs.readFileSync(f, 'utf8').trim() : ''; };
 const takeFor = (fileId: string) => getItem('take', `take-${fileId}`);
@@ -156,6 +155,7 @@ const routes: Route[] = [
     add('instagram.json', all('SELECT data, metrics, fetched FROM ig_media').map((r) => ({ ...JSON.parse(r.data), metrics: JSON.parse(r.metrics), fetched: r.fetched })));
     add('instagram-account.json', social.overview()); add('comments.json', ig.listComments()); add('mentions.json', social.mentions()); add('messages.json', social.threads());
     add('publishing-log.json', pub.attempts());
+    for (const [name, data] of Object.entries(areas.copies())) add(name, data);
     if (q.has('files')) for (const f of files.allFiles()) if (f.status !== 'uploading' && fs.existsSync(files.original(f))) zip.addFile(files.original(f), `files/${f.id.slice(0, 8)} ${f.name}`, { compress: false });
     zip.end();
     res.writeHead(200, { 'Content-Type': 'application/zip', 'Content-Disposition': `attachment; filename="avni-${new Date().toISOString().slice(0, 10)}.zip"` });
@@ -166,10 +166,12 @@ const routes: Route[] = [
     for (const f of files.allFiles()) files.erase(f.id);
     ig.disconnect(); ig.forget(); for (const k of ['agents', 'ig_owner', 'ig_test', 'calendar', 'vapid', 'sort_auto']) delSetting(k); db.exec('DELETE FROM push_devices; DELETE FROM told');
     tx(() => { for (const t of ['items', 'versions', 'files', 'jobs', 'ai_usage', 'publish_attempts']) run(`DELETE FROM ${t}`); });
+    areas.wipe();
     for (const d of ['ig', 'backups', 'letter.txt']) fs.rmSync(path.join(DATA, d), { recursive: true, force: true });
     db.exec('VACUUM; PRAGMA wal_checkpoint(TRUNCATE)');
     return { ok: true };
   }, 'admin'],
+  ...areas.routes,
 ];
 
 /** Meta's notifications carry no cookie, only a signature over the exact bytes. */

@@ -1,3 +1,4 @@
+import { blanks, extra } from './areas/index.ts';
 export const PILLARS = ['Music', 'Lifestyle', 'Drama'] as const;
 export const STAGES = ['Idea', 'Planning', 'Ready to shoot', 'Editing', 'Ready for review', 'Scheduled', 'Published'] as const;
 export const FORMATS = ['Reel', 'Carousel', 'Photo', 'Story'] as const;
@@ -20,38 +21,41 @@ export const TEXT_FIELDS = ['title', 'brief', 'hook', 'script', 'caption', 'cove
 
 /** Every field a new record starts with. */
 export const blank = {
-  idea: { title: '', note: '', link: '', fileIds: [] as string[], pillar: '', campaign: '', series: '', mood: '', board: '', status: 'New', projectId: '' },
+  idea: { ...extra.idea, title: '', note: '', link: '', fileIds: [] as string[], pillar: '', campaign: '', series: '', mood: '', board: '', status: 'New', projectId: '' },
   concept: { ideaId: '', title: '', format: 'Reel', angle: '', hook: '', shots: [] as string[], plan: '', state: 'proposed' },
-  project: {
+  project: { ...extra.project,
     title: '', ideaId: '', pillar: '', series: '', format: 'Reel', stage: 'Idea', date: '', time: '', shootDate: '', brief: '', hook: '', hookType: '', script: '',
     shots: [] as Check[], checklist: [] as Check[], caption: '', coverText: '', credits: '', songId: '', dealId: '', fileIds: [] as string[], finalIds: [] as string[], coverId: '',
     lengthSec: '', url: '', igMediaId: '', publishedOn: '',
   },
-  song: { title: '', artist: '', writers: '', stage: 'Want to learn', sa: '', low: '', high: '', mood: '', url: '', lyrics: '', notes: '', rights: 'Not checked', rightsNotes: '', checklist: [] as Check[] },
-  take: { fileId: '', title: '', songId: '', projectId: '', notes: '', best: false, marks: [] as Mark[], cues: [] as Cue[], cuts: [] as Cut[], owned: false },
-  deal: {
+  song: { ...extra.song, title: '', artist: '', writers: '', stage: 'Want to learn', sa: '', low: '', high: '', mood: '', url: '', lyrics: '', notes: '', rights: 'Not checked', rightsNotes: '', checklist: [] as Check[] },
+  take: { ...extra.take, fileId: '', title: '', songId: '', projectId: '', notes: '', best: false, marks: [] as Mark[], cues: [] as Cue[], cuts: [] as Cut[], owned: false },
+  deal: { ...extra.deal,
     brand: '', stage: 'Talking', pay: 'Money', fee: '', asks: '', due: '', payBy: '', paidOn: '', contact: '', email: '', brief: '', notes: '',
     deliverables: [] as Deliverable[], payments: [] as Payment[], fileIds: [] as string[],
   },
-  invoice: { number: '', dealId: '', date: '', due: '', from: '', to: '', payTo: '', lines: [] as Line[], notes: '', status: 'Draft' },
-  metric: { projectId: '', date: '', views: '', reach: '', likes: '', comments: '', shares: '', saves: '', follows: '', avgWatch: '' },
-  posttag: { pillar: '', series: '', hookType: '', projectId: '', opening: '' },
-  experiment: { title: '', why: '', change: '', measure: 'views', status: 'Planned', projectIds: [] as string[], outcome: '' },
-  todo: { title: '', done: false, date: '' },
+  invoice: { ...extra.invoice, number: '', dealId: '', date: '', due: '', from: '', to: '', payTo: '', lines: [] as Line[], notes: '', status: 'Draft' },
+  metric: { ...extra.metric, projectId: '', date: '', views: '', reach: '', likes: '', comments: '', shares: '', saves: '', follows: '', avgWatch: '' },
+  posttag: { ...extra.posttag, pillar: '', series: '', hookType: '', projectId: '', opening: '' },
+  experiment: { ...extra.experiment, title: '', why: '', change: '', measure: 'views', status: 'Planned', projectIds: [] as string[], outcome: '' },
+  todo: { ...extra.todo, title: '', done: false, date: '' },
   snippet: { type: 'hook', title: '', text: '' },
   template: { title: '', pillar: '', series: '', format: 'Reel', hook: '', script: '', shots: [] as string[], checklist: [] as string[], caption: '' },
   board: { title: '', note: '', projectId: '', items: [] as Pin[] },
   carousel: { title: '', projectId: '', look: 'Paper', slides: [] as Slide[] },
   storyplan: { title: '', date: '', frames: [] as Frame[] },
-  collab: { name: '', handle: '', stage: 'Idea', idea: '', notes: '', date: '', projectId: '' },
-  original: { title: '', text: '', notes: '', finished: false, fileIds: [] as string[] },
-  setlist: { title: '', date: '', place: '', items: [] as SetItem[] },
+  collab: { ...extra.collab, name: '', handle: '', stage: 'Idea', idea: '', notes: '', date: '', projectId: '' },
+  original: { ...extra.original, title: '', text: '', notes: '', finished: false, fileIds: [] as string[] },
+  setlist: { ...extra.setlist, title: '', date: '', place: '', items: [] as SetItem[] },
   range: { date: '', low: 0, high: 0 },
-  shootday: { date: '', start: '10:00', place: '', items: [] as ShootItem[] },
-  goal: { what: 'Followers', target: '', by: '', from: 0, since: '' },
-  money: { type: 'Expense', what: '', amount: '', date: '', category: 'Other', fileIds: [] as string[] },
-  contract: { title: '', dealId: '', fileIds: [] as string[], text: '', read: null },
+  shootday: { ...extra.shootday, date: '', start: '10:00', place: '', items: [] as ShootItem[] },
+  goal: { ...extra.goal, what: 'Followers', target: '', by: '', from: 0, since: '' },
+  money: { ...extra.money, type: 'Expense', what: '', amount: '', date: '', category: 'Other', fileIds: [] as string[] },
+  contract: { ...extra.contract, title: '', dealId: '', fileIds: [] as string[], text: '', read: null },
+  ...blanks,
 };
+/** Records saved before a field existed get its starting value. */
+export const fill = <T extends { kind: string; deleted?: boolean }>(x: T): T => (x.deleted ? x : { ...(blank as any)[x.kind], ...(extra as any)[x.kind], ...x });
 export interface Pin { id: string; fileId: string; note: string; link: string }
 export interface Slide { id: string; title: string; text: string; fileId: string }
 export interface Frame { id: string; text: string; sticker: string; done: boolean }

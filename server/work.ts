@@ -6,6 +6,7 @@ import { METRICS, amount } from '../shared/constants.ts';
 import { cuesFromWords, kept, oneWord, retime, snap, toSrt, type Word } from '../shared/edit.ts';
 import { facts, type Post } from '../shared/results.ts';
 import { runDue } from './agents.ts';
+import { nightly } from './areas/index.ts';
 import { ask, canHear, canWrite, hear, limits } from './ai/provider.ts';
 import { dayIn, Problem, TZ } from './config.ts';
 import { all, allItems, backup, getItem, getSetting, patchItem, run, setSetting } from './db.ts';
@@ -84,6 +85,7 @@ export function daily() {
   if (hour < 4 || getSetting('daily') === day) return;
   setSetting('daily', day);
   try { backup(); } catch (e) { console.error('Backup failed:', e); }
+  nightly();
   for (const f of all<{ id: string }>("SELECT id FROM files WHERE status = 'uploading' AND created < ?", Date.now() - 3 * 864e5)) { fs.rmSync(dirOf(f.id), { recursive: true, force: true }); run('DELETE FROM files WHERE id = ?', f.id); }
   runDue(new Date(`${day}T12:00:00Z`).getUTCDay());
   if (new Date(`${day}T12:00:00Z`).getUTCDay() === 1 && facts(posts(), memoRange().from, memoRange().to).length > 1) once('memo', 'memo');

@@ -1,6 +1,6 @@
 // Local-first: every change is saved on this device at once and sent to the server when there is a connection.
 import { useMemo, useSyncExternalStore } from 'react';
-import { blank } from '../shared/constants';
+import { blank, fill } from '../shared/constants';
 import { can, hiddenKinds, type Access, type Me } from '../shared/access';
 import type { Item, Kind } from '../shared/schema';
 
@@ -12,7 +12,7 @@ type Any = { id: string; kind: Kind; updatedAt: number; deleted?: boolean; sampl
 interface State { items: Record<string, Any>; dirty: string[]; seq: number; letter: string; me: Me | null }
 const KEY = 'avni-data';
 const EMPTY: State = { items: {}, dirty: [], seq: 0, letter: '', me: null };
-let state: State = (() => { try { return { ...EMPTY, ...JSON.parse(localStorage.getItem(KEY) || '{}') }; } catch { return EMPTY; } })();
+let state: State = (() => { try { const s: State = { ...EMPTY, ...JSON.parse(localStorage.getItem(KEY) || '{}') }; return { ...s, items: Object.fromEntries(Object.entries(s.items).map(([id, x]) => [id, fill(x)])) }; } catch { return EMPTY; } })();
 const subs = new Set<() => void>();
 const subscribe = (f: () => void) => { subs.add(f); return () => { subs.delete(f); }; };
 const tell = () => subs.forEach((f) => f());
@@ -57,7 +57,7 @@ async function send() {
     if (!res.ok) throw new Error(String(res.status));
     const got: { seq: number; items: Any[]; letter: string; me: Me; refused: { id: string; why: string }[] } = await res.json();
     const dirty = state.dirty.filter((id) => state.items[id].updatedAt !== sent.get(id)), items = { ...state.items };
-    for (const it of got.items) if (!dirty.includes(it.id)) items[it.id] = it;
+    for (const it of got.items) if (!dirty.includes(it.id)) items[it.id] = fill(it);
     refused = got.refused.map((r) => r.id);
     if (got.refused.length) console.warn('Not saved on the server:', got.refused);
     synced = true;

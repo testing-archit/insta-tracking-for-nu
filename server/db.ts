@@ -3,7 +3,7 @@ import path from 'node:path';
 import crypto from 'node:crypto';
 import { DatabaseSync } from 'node:sqlite';
 import { DATA, ROOT } from './config.ts';
-import { TEXT_FIELDS } from '../shared/constants.ts';
+import { fill, TEXT_FIELDS } from '../shared/constants.ts';
 import { isKind, kinds, type AnyItem, type Item, type Kind } from '../shared/schema.ts';
 
 export const db = new DatabaseSync(path.join(DATA, 'avni.db'));
@@ -40,9 +40,9 @@ const write = (it: { id: string; kind: string; updatedAt: number }, seq: number)
 export function getItem<K extends Kind>(kind: K, id: string): Item<K> | undefined {
   const row = one<{ data: string }>('SELECT data FROM items WHERE id = ? AND kind = ?', id, kind);
   const it = row && JSON.parse(row.data);
-  return it && !it.deleted ? it : undefined;
+  return it && !it.deleted ? fill(it) as Item<K> : undefined;
 }
-export const allItems = <K extends Kind>(kind: K): Item<K>[] => all<{ data: string }>('SELECT data FROM items WHERE kind = ?', kind).map((r) => JSON.parse(r.data)).filter((x) => !x.deleted);
+export const allItems = <K extends Kind>(kind: K): Item<K>[] => all<{ data: string }>('SELECT data FROM items WHERE kind = ?', kind).map((r) => JSON.parse(r.data)).filter((x) => !x.deleted).map((x) => fill(x) as Item<K>);
 /** A change made by the server, for example when a post goes live. */
 export function patchItem<K extends Kind>(kind: K, id: string, patch: Partial<Item<K>>) {
   const cur = getItem(kind, id) as any;

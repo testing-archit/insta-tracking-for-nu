@@ -1,0 +1,24 @@
+import assert from 'node:assert/strict';
+import { after, before, test } from 'node:test';
+import { start } from './harness.ts';
+import { blank } from '../shared/constants.ts';
+
+let t: Awaited<ReturnType<typeof start>>;
+before(async () => { t = await start(); }, { timeout: 30_000 });
+after(() => t.stop());
+
+test('records from before an update get the new fields', async () => {
+  t.db.run('INSERT INTO items VALUES (?, ?, ?, ?, ?)', 'old', 'deal', JSON.stringify({ id: 'old', kind: 'deal', updatedAt: 1, brand: 'Older brand' }), 1, 900);
+  const d = t.db.getItem('deal', 'old') as any;
+  assert.equal(d.brand, 'Older brand');
+  for (const k of Object.keys(blank.deal)) assert.notEqual(d[k], undefined, k);
+});
+test('every kind of record accepts its own starting values', async () => {
+  const { kinds } = await import('../shared/schema.ts');
+  for (const [k, v] of Object.entries(blank)) { const r = (kinds as any)[k].safeParse({ ...v, id: 'x', kind: k, updatedAt: 1 }); assert.ok(r.success, `${k}: ${r.error?.message}`); for (const f of Object.keys(v)) assert.ok(f in r.data, `${k}.${f} is missing from the schema, so it would be dropped`); }
+});
+test('Instagram connects in the harness', async () => { assert.match((await t.connect()).headers.get('location')!, /connected/); });
+test('only admins can get reminders, which can name brand payments', async () => {
+  const cookie = await t.member(['post', 'inbox', 'money', 'agents']);
+  for (const [m, u] of [['GET', '/api/reminders'], ['POST', '/api/reminders'], ['POST', '/api/reminders/test']]) assert.equal((await t.call(m, u, m === 'POST' ? {} : undefined, { cookie })).status, 403);
+});
