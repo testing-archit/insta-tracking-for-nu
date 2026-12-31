@@ -4,7 +4,7 @@ import { useAll } from './store';
 import { useResults } from './screens/Insights';
 
 export { nextStep, type Event } from '../shared/plan';
-export const useEvents = () => eventsOf(useAll('project'), useAll('deal'), { shootdays: useAll('shootday'), stories: useAll('storyplan'), collabs: useAll('collab'), setlists: useAll('setlist') });
+export const useEvents = () => eventsOf(useAll('project'), useAll('deal'), { shootdays: useAll('shootday'), stories: useAll('storyplan'), collabs: useAll('collab'), setlists: useAll('setlist'), gigs: useAll('gig'), releases: useAll('release') });
 
 /** Plans, plus what actually went up on Instagram, with its picture. */
 export function useDiary(): (Event & { img?: string })[] {

@@ -9,7 +9,8 @@
     "test": "node --test test/*.test.ts",
     "test:ui": "node e2e/run.ts",
     "link": "node server/index.ts link",
-    "backup": "node server/index.ts backup"
+    "backup": "node server/index.ts backup",
+    "letters": "node server/index.ts letters"
   },
   "dependencies": {
     "web-push": "^4.0.0",

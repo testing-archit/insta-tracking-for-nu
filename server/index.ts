@@ -2,6 +2,7 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { DATA, HOST, PORT, ROOT } from './config.ts';
 import { often } from './areas/index.ts';
+import { letterNames } from './areas/stage.ts';
 import { backup, db, one, patchItem } from './db.ts';
 import { server } from './app.ts';
 import { useTestToken } from './instagram.ts';
@@ -14,6 +15,7 @@ import { daily } from './work.ts';
 
 const command = process.argv[2];
 if (command === 'link') { try { console.log(linkFor(process.argv[3] ?? '')); } catch (e) { console.error((e as Error).message); process.exit(1); } process.exit(0); } // for when no admin can sign in
+if (command === 'letters') { console.log(letterNames().join('\n') || 'No letters. Put them in the letters folder inside the data folder.'); process.exit(0); }
 if (command === 'backup') { console.log(backup()); process.exit(0); }
 
 addFirstAdmins();

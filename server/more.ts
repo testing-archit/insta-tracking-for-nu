@@ -114,7 +114,7 @@ export async function push(title: string, body: string, url = '/#/home') {
 }
 export async function testPush() { const r = await push('It works', 'Reminders from your studio will look like this.'); if (!r.sent) throw new Problem(502, r.why ? `The notification service said no: ${r.why}` : 'No device is set up yet.'); return r; }
 
-export const events = (): Event[] => eventsOf(allItems('project').filter((x) => !x.sample), allItems('deal').filter((x) => !x.sample), { shootdays: allItems('shootday'), stories: allItems('storyplan'), collabs: allItems('collab'), setlists: allItems('setlist') });
+export const events = (): Event[] => eventsOf(allItems('project').filter((x) => !x.sample), allItems('deal').filter((x) => !x.sample), { shootdays: allItems('shootday'), stories: allItems('storyplan'), collabs: allItems('collab'), setlists: allItems('setlist'), gigs: allItems('gig').filter((x) => !x.sample), releases: allItems('release').filter((x) => !x.sample) });
 export const doingWell = () => winners(posts(), dayIn()).map((w) => ({ key: w.post.key, title: w.post.title, views: w.post.metrics.views!, times: w.times, usual: w.usual, url: w.post.url }));
 export const WANTS = { morning: true, posts: true, winners: true, inbox: false, hour: 9 };
 /** Runs every five minutes. Each thing is said once. */

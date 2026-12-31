@@ -3,7 +3,7 @@ import { STAGES } from './constants.ts';
 import type { Item } from './schema.ts';
 
 type Project = Item<'project'>;
-export interface Extra { shootdays: Item<'shootday'>[]; stories: Item<'storyplan'>[]; collabs: Item<'collab'>[]; setlists: Item<'setlist'>[] }
+export interface Extra { shootdays: Item<'shootday'>[]; stories: Item<'storyplan'>[]; collabs: Item<'collab'>[]; setlists: Item<'setlist'>[]; gigs?: Item<'gig'>[]; releases?: Item<'release'>[] }
 
 export interface Event { key: string; date: string; time: string; type: 'shoot' | 'post' | 'posted' | 'work' | 'money'; title: string; note: string; open: ['project' | 'deal' | 'page', string]; drag: string; sample: boolean }
 export function eventsOf(projects: Project[], deals: Item<'deal'>[], more?: Extra): Event[] {
@@ -28,7 +28,13 @@ export function eventsOf(projects: Project[], deals: Item<'deal'>[], more?: Extr
     for (const x of more.shootdays) if (x.date && x.items.length) out.push({ ...base, key: `${x.id}-film`, date: x.date, time: x.start, type: 'shoot', title: x.place ? `Filming at ${x.place}` : 'Filming day', note: `${x.items.length} ${x.items.length === 1 ? 'project' : 'projects'} to film`, open: page('calendar/filming') });
     for (const x of more.stories) if (x.date && x.frames.some((f) => !f.done)) out.push({ ...base, key: `${x.id}-story`, date: x.date, type: 'post', title: x.title || 'Stories', note: 'Stories to post by hand', open: page('content/stories') });
     for (const x of more.collabs) if (x.date && x.stage !== 'Posted' && !known.has(x.projectId)) out.push({ ...base, key: `${x.id}-collab`, date: x.date, type: 'shoot', title: `With ${x.name || 'another creator'}`, note: `Collab, ${x.stage.toLowerCase()}`, open: page('content/collabs') });
-    for (const x of more.setlists) if (x.date) out.push({ ...base, key: `${x.id}-gig`, date: x.date, type: 'work', title: x.title || x.place || 'Gig', note: x.place ? `Singing at ${x.place}` : 'Singing', open: page('music/setlists') });
+    const gigs = (more.gigs ?? []).filter((x) => x.date && x.stage !== 'Cancelled'), sung = new Set(gigs.map((x) => x.setlistId).filter(Boolean));
+    for (const x of gigs) out.push({ ...base, sample: !!x.sample, key: `${x.id}-show`, date: x.date, time: x.start, type: 'work', title: x.title || x.place || 'Gig', note: `${x.stage === 'Asked' ? 'Gig, not confirmed' : 'Gig'}${x.place && x.title ? ` at ${x.place}` : ''}${x.soundCheck ? `, sound check ${x.soundCheck}` : ''}`, open: page('music/gigs') });
+    for (const x of more.releases ?? []) {
+      if (x.date) out.push({ ...base, sample: !!x.sample, key: `${x.id}-out`, date: x.date, type: 'work', title: x.title || 'Release', note: 'Comes out', open: page('music/releases') });
+      for (const y of x.steps) if (y.due && !y.done && y.text !== 'Launch post') out.push({ ...base, sample: !!x.sample, key: `${x.id}-${y.id}`, date: y.due, type: 'work', title: y.text || 'Release step', note: `For ${x.title || 'a release'}`, open: page('music/releases') });
+    }
+    for (const x of more.setlists) if (x.date && !sung.has(x.id)) out.push({ ...base, key: `${x.id}-gig`, date: x.date, type: 'work', title: x.title || x.place || 'Gig', note: x.place ? `Singing at ${x.place}` : 'Singing', open: page('music/setlists') });
   }
   return out.sort((a, b) => a.date.localeCompare(b.date) || a.time.localeCompare(b.time));
 }

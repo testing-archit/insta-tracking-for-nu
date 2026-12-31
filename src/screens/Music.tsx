@@ -11,14 +11,16 @@ import { TakePage } from './Take';
 import { Compare, Originals, Range, Requests, SetlistPage, Setlists } from './Voice';
 import { NOTES } from '../pitch';
 import { safeUrl } from './Content';
+import { SongPermissions, stagePage } from '../areas/stage';
 
-const tabs = (at: string) => <Tabs base="music" at={at} items={[['songs', 'Songs'], ['recordings', 'Recordings'], ['practice', 'Practice'], ['originals', 'Your songs'], ['setlists', 'Setlists'], ['range', 'Range'], ['requests', 'Requests']]} />;
+const tabs = (at: string) => <Tabs base="music" at={at} items={[['songs', 'Songs'], ['recordings', 'Recordings'], ['practice', 'Practice'], ['originals', 'Your songs'], ['setlists', 'Setlists'], ['gigs', 'Gigs'], ['releases', 'Releases'], ['range', 'Range'], ['requests', 'Requests']]} />;
 export function Music({ route }: { route: string[] }) {
   if (route[1] === 'take') return <TakePage id={route[2]} />;
   if (route[1] === 'recordings') return <Recordings />;
   if (route[1] === 'practice') return <Practice tabs={tabs('practice')} />;
   if (route[1] === 'compare') return <Compare a={route[2]} b={route[3]} />;
   if (route[1] === 'setlist') return <SetlistPage id={route[2]} />;
+  const mine = stagePage(route, tabs); if (mine) return mine;
   const Page = { originals: Originals, setlists: Setlists, range: Range, requests: Requests }[route[1]];
   return Page ? <Page tabs={tabs(route[1])} /> : <Songs />;
 }
@@ -52,6 +54,7 @@ export function SongSheet({ id, onClose }: { id: string; onClose: () => void }) 
       <h3>Rights and permission</h3>
       <Choice hideLabel label="Permission" value={s.rights} options={[...RIGHTS]} onChange={(v) => set({ rights: v as Song['rights'] })} />
       <Field label="Permission notes" value={s.rightsNotes} onChange={(rightsNotes) => set({ rightsNotes })} rows={2} placeholder="Who you asked, what they said, licence for the backing track" hint="This is your own record. The app can’t tell you whether you have the rights." />
+      <SongPermissions songId={id} />
       <Checks label="Before publishing" items={s.checklist} onChange={(checklist) => set({ checklist })} add="Add a step" />
       <Field label="Lyrics, for your eyes" value={s.lyrics} onChange={(lyrics) => set({ lyrics })} rows={4} hint="Kept private and never sent to AI." aside={s.lyrics && <button className="btn small" onClick={() => setPrompt(true)}>Open prompter</button>} />
       <Field label="Link to listen" type="url" value={s.url} onChange={(url) => set({ url })} aside={safeUrl(s.url) && <a className="btn small" href={safeUrl(s.url)} target="_blank" rel="noreferrer">Open</a>} />
