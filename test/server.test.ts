@@ -123,6 +123,9 @@ test('a team member gets only what an admin switched on', async () => {
   });
   assert.equal((await call('POST', '/api/sync', { since: 0, changes: [] })).json.items.find((x: any) => x.id === 'deal-x').brand, 'Secret brand');
   assert.equal((await call('POST', '/api/sync', { since: 0, changes: [] })).json.letter, 'Only for her');
+  // Both admins can read the letter. A team member never gets it.
+  assert.equal((await call('POST', `/api/team/${id}`, { role: 'admin' })).status, 200); await as(ed, async () => assert.equal((await call('POST', '/api/sync', { since: 0, changes: [] })).json.letter, 'Only for her'));
+  assert.equal((await call('POST', `/api/team/${id}`, { role: 'member' })).status, 200); await as(ed, async () => assert.equal((await call('POST', '/api/sync', { since: 0, changes: [] })).json.letter, ''));
   assert.equal((await call('POST', `/api/team/${id}`, { access: ['money'] })).status, 200);
   await as(ed, async () => { assert.ok((await kinds()).has('deal'), 'counts at once'); assert.equal((await call('GET', '/api/comments')).status, 403); });
   // A forgotten password: the old one works until the link is used, then every device is signed out.

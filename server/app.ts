@@ -85,7 +85,7 @@ const routes: Route[] = [
   ['POST', /^\/api\/team\/([\w-]+)$/, ({ me, p, body }) => people.change(me, p[0], body), 'admin'],
   ['POST', /^\/api\/team\/([\w-]+)\/link$/, ({ p }) => people.relink(p[0]), 'admin'],
   ['DELETE', /^\/api\/team\/([\w-]+)$/, ({ me, p }) => people.removePerson(me, p[0]), 'admin'],
-  ['POST', /^\/api\/sync$/, ({ me, body }) => { if (!Array.isArray(body.changes) || body.changes.length > 5000) throw new Problem(400, 'Bad request'); return { ...sync(body.since, body.changes, hiddenKinds(me), changed(me)), me, letter: me.owner ? letter() : '' }; }],
+  ['POST', /^\/api\/sync$/, ({ me, body }) => { if (!Array.isArray(body.changes) || body.changes.length > 5000) throw new Problem(400, 'Bad request'); return { ...sync(body.since, body.changes, hiddenKinds(me), changed(me)), me, letter: me.role === 'admin' ? letter() : '' }; }],
 
   ['GET', /^\/api\/versions\/([\w-]+)$/, ({ p }) => all('SELECT id, at, note, data FROM versions WHERE project_id = ? ORDER BY id DESC', p[0]).map((v) => ({ ...v, data: JSON.parse(v.data) }))],
   ['POST', /^\/api\/versions\/([\w-]+)$/, ({ p, body }) => { keepVersion(p[0], String(body.note ?? '')); return { ok: true }; }],

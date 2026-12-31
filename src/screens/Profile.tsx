@@ -93,7 +93,7 @@ function AccountPage() {
   if (!me) return null;
   return <><Head></Head>{tabs('account')}<div className="settings">
     <section><h2>You</h2><div className="person big"><i aria-hidden="true" className={me.role}>{initials(me.name)}</i><span><b>{me.name}</b><small>{me.email}</small><small>{me.role === 'admin' ? 'Admin' : 'Team member'}</small></span></div>
-      {letter && prefs.letterOpened && (reading ? <Letter text={letter} onClose={() => setReading(false)} /> : <p><button className="btn" onClick={() => setReading(true)}>Read your letter again</button></p>)}<OldLetters /><OldWishes />
+      {letter && (prefs.letterOpened || !me.owner) && (reading ? <Letter text={letter} onClose={() => setReading(false)} /> : <p><button className="btn" onClick={() => setReading(true)}>{me.owner ? 'Read your letter again' : 'Read the letter'}</button></p>)}<OldLetters /><OldWishes />
       <div className="actions"><button className="btn" disabled={unsent > 0} onClick={() => run(async () => { await sync(); await post('/api/logout'); forget(); location.href = '/'; })}>Sign out</button></div>{unsent > 0 && <Hint>You can sign out once your latest changes have synced.</Hint>}
       <MotionSwitch /><details><summary>Put it on your phone</summary><AddToPhone /></details></section>
     <LookChoice />

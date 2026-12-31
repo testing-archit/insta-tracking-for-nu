@@ -58,7 +58,7 @@ export function Home() {
     <>
       <Head title={`${greeting()}, ${me?.name.split(' ')[0] ?? ''}`}>{long(now)}</Head>
       <NewYear />
-      {reading ? <Letter text={letter} onClose={() => { setReading(false); savePrefs({ letterOpened: true }); }} /> : letter && !prefs.letterOpened && <section className="notice"><p>There’s a letter for you.</p><button className="btn solid" onClick={() => setReading(true)}>Open it</button></section>}
+      {reading ? <Letter text={letter} onClose={() => { setReading(false); savePrefs({ letterOpened: true }); }} /> : letter && me?.owner && !prefs.letterOpened && <section className="notice"><p>There’s a letter for you.</p><button className="btn solid" onClick={() => setReading(true)}>Open it</button></section>}
       {!prefs.igLater && can(me, 'admin') && <ConnectCard onLater={() => { savePrefs({ igLater: true }); toast('You can connect any time from Profile, Settings'); }} />}
       {me?.owner && (!letter || prefs.letterOpened) && !reading && <LetterWaiting />}
       {ig && !live && welcome}
