@@ -2,6 +2,7 @@
 import crypto from 'node:crypto';
 import fs from 'node:fs';
 import path from 'node:path';
+import { keepPace } from './areas/learning-pace.ts';
 import { DATA, dayIn, IG, plain, Problem, seal, SECURE, sha, unseal } from './config.ts';
 import { all, delSetting, getSetting, one, run, setSetting, tx } from './db.ts';
 import { handle, once, Stop } from './jobs.ts';
@@ -92,7 +93,7 @@ async function inspect() {
   const a = account()!;
   saveAccount({ ...a, permissions: Array.isArray(d.scopes) ? d.scopes : a.permissions, denied: Array.isArray(d.scopes) ? [] : a.denied, expires: typeof d.expires_at === 'number' ? d.expires_at * 1000 : a.expires });
 }
-const TABLES = ['ig_daily', 'ig_stories', 'ig_media', 'ig_history', 'ig_comments', 'ig_days', 'ig_mentions', 'ig_threads', 'ig_messages'];
+const TABLES = ['ig_daily', 'ig_stories', 'ig_media', 'ig_history', 'ig_comments', 'ig_days', 'ig_mentions', 'ig_threads', 'ig_messages', 'ig_pace'];
 export function forget() { tx(() => { for (const t of TABLES) run(`DELETE FROM ${t}`); }); for (const k of ['ig_stats', 'ig_notes', 'ig_times', 'ig_imported', 'ig_rest']) delSetting(k); fs.rmSync(path.join(DATA, 'ig'), { recursive: true, force: true }); }
 export async function picture(url: string | undefined, file: string, always = false) {
   if (!url || (!always && fs.existsSync(file))) return;
@@ -160,6 +161,7 @@ async function keepPost(m: Media, seen: number, refused: Refused | null) {
     run('INSERT INTO ig_media (id, data, metrics, fetched, seen) VALUES (?, ?, ?, ?, ?) ON CONFLICT(id) DO UPDATE SET data = excluded.data, metrics = excluded.metrics, fetched = MAX(fetched, excluded.fetched)', m.id, JSON.stringify(keep), JSON.stringify(metrics), asked || !allowed(SCOPES.insights) ? Date.now() : 0, seen);
     run('INSERT INTO ig_history VALUES (?, ?, ?) ON CONFLICT(media_id, day) DO UPDATE SET metrics = excluded.metrics', m.id, dayIn(), JSON.stringify(metrics));
   });
+  if (asked) keepPace(m.id, m.media_product_type ?? '', when(m), metrics);
   await picture(thumbnail_url || (m.media_type !== 'VIDEO' ? media_url : ''), path.join(DATA, 'ig', `${String(m.id).replace(/\D/g, '')}.jpg`));
 }
 const when = (m: Media) => Date.parse(String(m.timestamp).replace(/\+0000$/, 'Z'));
