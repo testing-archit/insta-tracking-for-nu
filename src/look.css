@@ -118,7 +118,25 @@ main.signin { min-height: 100dvh; max-width: none; margin: 0; padding: 0; backgr
 @media (min-width: 900px) { main.signin { grid-template: 1fr / minmax(0, 1.15fr) minmax(460px, 1fr); } .frames { gap: 20px; padding: 0 28px; height: 100dvh; position: sticky; top: 0; } .frames i { border-radius: 16px; } .signin-in { align-self: center; padding: 48px; max-width: 480px; } }
 
 .signin .face { border-radius: 0; display: block; width: 100%; height: 100%; min-height: 0; object-fit: cover; object-position: 55% 22%; background: var(--night); } main.signin.has-face { grid-template-rows: 38dvh 1fr; }
-@media (min-width: 900px) { main.signin.has-face { grid-template-rows: 1fr; } .face { height: 100dvh; position: sticky; top: 0; object-position: 56% 50%; } }
+@media (min-width: 900px) { main.signin.has-face { grid-template-rows: 1fr; } .signin .face { height: 100dvh; position: sticky; top: 0; object-position: 56% 50%; } }
+
+/* On a phone: her photo from edge to edge, melting into the studio's dark, with the form where a thumb reaches */
+@media (max-width: 899px) {
+  body:has(main.signin) { background: #08262c; }
+  main.signin, main.signin.has-face { --ink: #f3f8f8; --soft: #a9c3c5; --card: #08262c; --canvas: #103a42; --edge: #3f7680; --accent: #ffbe4d; --late: #ffa79b; color-scheme: dark; color: var(--ink); background: #08262c; grid-template-rows: auto 1fr; }
+  .signin .frames { height: 34dvh; } .signin .face { height: clamp(250px, 100dvh - 326px, 132vw); object-position: 56% 30%; }
+  .signin .frames, .signin .face { -webkit-mask-image: linear-gradient(#000 52%, rgb(0 0 0 / .55) 76%, transparent); mask-image: linear-gradient(#000 52%, rgb(0 0 0 / .55) 76%, transparent); }
+  .signin.joining .face, .signin.joining .frames { height: 45dvh; object-position: 56% 30%; }
+  .signin-in { position: relative; align-self: end; margin-top: -76px; padding: 0 22px calc(18px + env(safe-area-inset-bottom)); }
+  .signin h1 { font-size: clamp(44px, 13.4vw, 60px); font-weight: 660; letter-spacing: -.045em; line-height: .98; margin-bottom: 8px; text-shadow: 0 2px 22px rgb(4 24 28 / .55); }
+  .signin.joining h1 { font-size: 38px; } .signin h1 + .lead { margin: 0 0 6px; color: var(--soft); }
+  .signin form { gap: 14px; } .signin label { color: #cfe0e1; font-size: 14px; }
+  .signin .field input { min-height: 52px; border: 1px solid #2b5a63; border-radius: 12px; background: #0f343c; color: #fff; } .signin .field input[readonly] { background: transparent; color: var(--soft); }
+  .signin .field input:focus-visible { border-color: #ffbe4d; outline: 2px solid rgb(255 190 77 / .35); outline-offset: 0; }
+  .signin .field input:-webkit-autofill { -webkit-text-fill-color: #fff; box-shadow: inset 0 0 0 60px #0f343c; caret-color: #fff; }
+  .signin .btn.solid { min-height: 54px; margin-top: 4px; border: 0; border-radius: 12px; background: #ffbe4d; color: #2b1c00; font-size: 17px; box-shadow: none; } .signin .btn.solid:disabled { opacity: .6; }
+  .signin .btn.quiet { justify-self: center; padding: 0 12px; background: none; border-color: transparent; color: var(--soft); }
+}
 
 /* The team */
 .foot { margin-top: auto; padding-top: 12px; } .signed { display: flex; align-items: center; gap: 10px; padding: 8px 10px; border-radius: 10px; color: #fff; text-decoration: none; font-size: 14px; font-weight: 620; line-height: 1.3; } .signed:hover { background: #12414a; } .signed span { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; } .signed small { display: block; font-weight: 420; font-size: 13px; color: #93b1b3; }
