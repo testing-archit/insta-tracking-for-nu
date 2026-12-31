@@ -20,7 +20,7 @@ export async function copy(text: string, said = 'Copied') {
   try { await navigator.clipboard.writeText(text); toast(said); } catch { toast('Your browser blocked copying. Select the text and copy it.'); }
 }
 
-export function Sheet({ label, onClose, children, foot }: { label: string; onClose: () => void; children: ReactNode; foot?: ReactNode }) {
+export function Sheet({ label, onClose, children, foot, cancel }: { label: string; onClose: () => void; children: ReactNode; foot?: ReactNode; cancel?: boolean }) {
   const ref = useRef<HTMLDialogElement>(null);
   const done = useRef(onClose); done.current = onClose;
   useEffect(() => {
@@ -32,7 +32,7 @@ export function Sheet({ label, onClose, children, foot }: { label: string; onClo
     <dialog ref={ref} className="sheet" aria-label={label} onCancel={(e) => { e.preventDefault(); done.current(); }}
       onMouseDown={(e) => { if (e.target === ref.current) done.current(); }}>
       <div className="sheet-in">
-        <header><h2>{label}</h2><button className="btn solid" onClick={onClose}>Done</button></header>
+        <header><h2>{label}</h2><button className={cancel ? 'btn' : 'btn solid'} onClick={onClose}>{cancel ? 'Cancel' : 'Done'}</button></header>
         <div className="sheet-body">{children}</div>
         {foot && <footer>{foot}</footer>}
       </div>

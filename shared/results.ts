@@ -29,6 +29,13 @@ export function compare(posts: Post[], dim: Dimension, metric: Metric): { groups
   const groups = [...by].map(([name, ps]) => ({ name, posts: ps, median: median(ps.map((x) => x.value)), enough: ps.length >= ENOUGH }));
   return { groups: groups.sort((a, b) => b.median - a.median), untagged };
 }
+/** A number as Instagram writes it (12.3K, 1,204, 1.2 lakh, 0:07) as plain digits, or empty when it isn't one. */
+export function readFigure(raw: string, time = false): string {
+  const t = raw.trim().toLowerCase().replace(/,/g, '');
+  if (time) { const c = /^(?:(\d+):)?(\d+):(\d\d)$/.exec(t); if (c) return String(Number(c[1] ?? 0) * 3600 + Number(c[2]) * 60 + Number(c[3])); const w = /^(?:(\d+)\s*m(?:in)?\s*)?(\d+(?:\.\d+)?)\s*(?:s|secs?|seconds?)?$/.exec(t); return w ? String(Number(w[1] ?? 0) * 60 + Number(w[2])) : ''; }
+  const m = /^(\d+(?:\.\d+)?)\s*(k|m|b|l|lakhs?|cr|crores?)?$/.exec(t);
+  return m ? String(Math.round(Number(m[1]) * ({ k: 1e3, m: 1e6, b: 1e9, l: 1e5, c: 1e7 }[m[2]?.[0] ?? ''] ?? 1))) : '';
+}
 const n = (v: number) => (Math.round(v * 10) / 10).toLocaleString('en-IN');
 const day = (s: string) => new Date(`${s}T12:00:00Z`).toLocaleDateString('en-IN', { day: 'numeric', month: 'long', timeZone: 'UTC' });
 export function facts(posts: Post[], from: string, to: string): string[] {

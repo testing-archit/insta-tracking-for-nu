@@ -90,7 +90,7 @@ export const useLetter = () => useSyncExternalStore(subscribe, () => state.lette
 const useItems = () => useSyncExternalStore(subscribe, () => state.items);
 export function useAll<K extends Kind>(kind: K): Item<K>[] { const items = useItems(); return useMemo(() => list(kind), [items, kind]); }
 export function useItem<K extends Kind>(kind: K, id: string | undefined): Item<K> | undefined { const items = useItems(); return useMemo(() => (id ? getItem(kind, id) : undefined), [items, kind, id]); }
-const PREFS: Prefs = { id: 'prefs', kind: 'prefs', updatedAt: 0, sound: true, sa: 'A', letterOpened: false, igLater: false };
+const PREFS: Prefs = { id: 'prefs', kind: 'prefs', updatedAt: 0, sound: true, sa: 'A', letterOpened: false, welcomed: false, igLater: false };
 export const getPrefs = (): Prefs => ({ ...PREFS, ...getItem('prefs', 'prefs') });
 export const usePrefs = (): Prefs => ({ ...PREFS, ...useItem('prefs', 'prefs') });
 export const savePrefs = (p: Partial<Prefs>) => save('prefs', 'prefs', { ...getPrefs(), ...p });

@@ -98,7 +98,7 @@ const routes: Route[] = [
   }],
   ['GET', /^\/api\/jobs\/([\w-]+)$/, ({ p }) => getJob(p[0]) ?? { status: 'failed', error: 'That job is gone.' }],
 
-  ['POST', /^\/api\/ai\/(\w+)$/, ({ me, p, body }) => { if (!Object.hasOwn(tasks, p[0])) throw new Problem(404, 'Not found'); if (MONEY_TASKS.includes(p[0]) && !people.allowed(me, 'money')) throw new Problem(403, NOT_YOURS); return tasks[p[0]]({ id: typeof body.id === 'string' ? body.id : undefined, text: typeof body.text === 'string' ? body.text.slice(0, 20_000) : undefined }); }],
+  ['POST', /^\/api\/ai\/(\w+)$/, ({ me, p, body }) => { if (!Object.hasOwn(tasks, p[0])) throw new Problem(404, 'Not found'); if (MONEY_TASKS.includes(p[0]) && !people.allowed(me, 'money')) throw new Problem(403, NOT_YOURS); if (p[0] === 'numbers' && lockedFile(me, String(body.id))) throw new Problem(403, NOT_YOURS); return tasks[p[0]]({ id: typeof body.id === 'string' ? body.id : undefined, text: typeof body.text === 'string' ? body.text.slice(0, 20_000) : undefined }); }],
   ['GET', /^\/api\/usage$/, () => ({ ...usage(), voice: voice().known, storage: { used: files.stored(), max: MAX_STORAGE } })],
   ['POST', /^\/api\/limits$/, ({ body }) => { setLimits(body); return usage(); }, 'admin'],
 

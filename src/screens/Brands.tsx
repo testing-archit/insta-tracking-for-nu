@@ -8,6 +8,7 @@ import { create, fromIso, iso, newId, remove, rupees, save, today, useAll, useIt
 import { Columns, Stats } from '../charts';
 import { Contracts, MoneyBook, Rates, ReportPage, Reports } from './Money';
 import { Choice, copy, Field, Files, Proposals, Sample, Select, Sheet, Tabs, toast, undoable } from '../ui';
+import { quiet } from '../../shared/grow';
 
 const tabs = (at: string) => <Tabs base="brands" at={at} items={[['deals', 'Deals'], ['invoices', 'Invoices'], ['money', 'Money'], ['rates', 'Rates'], ['contracts', 'Contracts'], ['reports', 'Reports']]} />;
 const yearStart = () => { const d = new Date(); return `${d.getMonth() >= 3 ? d.getFullYear() : d.getFullYear() - 1}-04-01`; };
@@ -45,11 +46,12 @@ function Deals() {
 export function DealSheet({ id, onClose }: { id: string; onClose: () => void }) {
   const { edit, go } = useApp(), d = useItem('deal', id), projects = useAll('project'), invoices = useAll('invoice').filter((i) => i.dealId === id), all = useAll('invoice'), kit = useItem('kit', 'kit');
   if (!d) return null;
-  const set = (p: Partial<Deal>) => save('deal', id, p);
+  const set = (p: Partial<Deal>) => save('deal', id, p), silent = quiet([d])[0];
   const putD = (x: string, p: object) => set({ deliverables: d.deliverables.map((y) => (y.id === x ? { ...y, ...p } : y)) }), putP = (x: string, p: object) => set({ payments: d.payments.map((y) => (y.id === x ? { ...y, ...p } : y)) });
   const invoice = () => { const last = all.map((i) => amount(i.number)).sort((a, b) => b - a)[0] ?? 0, prev = all.sort((a, b) => b.updatedAt - a.updatedAt)[0]; const iid = create('invoice', { dealId: id, number: String(last + 1).padStart(3, '0'), date: today(), due: d.payBy, to: [d.brand, d.contact, d.email].filter(Boolean).join('\n'), from: prev?.from || [kit?.name, kit?.email].filter(Boolean).join('\n'), payTo: prev?.payTo ?? '', lines: d.payments.filter((p) => !p.paidOn).length ? d.payments.filter((p) => !p.paidOn).map((p) => ({ what: `${p.label || 'Payment'} for ${d.brand}`, amount: p.amount })) : [{ what: d.deliverables.map((x) => x.text).join(', ') || d.asks.replace(/\n/g, ', '), amount: d.fee }], sample: d.sample }); onClose(); go(`brands/invoice/${iid}`); };
   return (
     <Sheet label="Brand deal" onClose={onClose} foot={<>{projects.some((p) => p.dealId === id && p.stage === 'Published') && <button className="btn" onClick={() => { onClose(); go(`brands/report/${id}`); }}>Results for the brand</button>}<button className="btn quiet" onClick={() => { remove(id); undoable(id, 'Deal deleted'); onClose(); }}>Delete deal</button></>}>
+      {silent && <div className="notes"><p><strong>Quiet for {silent.days} days</strong> Draft a message below, send it yourself, then note it here.</p><button className="btn small" onClick={() => { set({ notes: `${d.notes.trim()}${d.notes.trim() ? '\n' : ''}Followed up on ${fromIso(today()).toLocaleDateString('en-IN', { day: 'numeric', month: 'long', year: 'numeric' })}` }); toast('Noted. You’ll be reminded if it stays quiet.'); }}>I’ve followed up</button></div>}
       <Field label="Brand" value={d.brand} onChange={(brand) => set({ brand })} autoFocus={!d.brand} />
       <Choice label="Stage" value={d.stage} options={[...DEAL_STAGES]} onChange={(s) => set({ stage: s as Deal['stage'], ...(s === 'Paid' && !d.paidOn ? { paidOn: today(), payments: d.payments.map((p) => ({ ...p, paidOn: p.paidOn || today() })) } : {}) })} />
       <div className="pair"><Field label="Contact" value={d.contact} onChange={(contact) => set({ contact })} /><Field label="Email" type="email" value={d.email} onChange={(email) => set({ email })} /></div>

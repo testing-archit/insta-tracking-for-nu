@@ -70,7 +70,7 @@ export const kinds = {
     published: z.boolean().default(false), showRates: z.boolean().default(false), name: s(), handle: s(60), city: s(), bio: s(), about: s(4000), email: s(), photo: s(800_000),
     stats: z.array(z.object({ label: s(), value: s() })).max(20).default([]), statsDate: day, work: z.array(z.object({ brand: s(), what: s() })).max(50).default([]), rates: z.array(z.object({ what: s(), price: s().optional() })).max(30).default([]),
   }),
-  prefs: rec('prefs', { sound: z.boolean().default(true), sa: s(3), letterOpened: z.boolean().default(false), igLater: z.boolean().default(false), samples: z.enum(['on', 'off']).optional(), remind: z.object({ morning: z.boolean(), posts: z.boolean(), winners: z.boolean(), inbox: z.boolean(), hour: z.number().int().min(5).max(22) }).optional() }),
+  prefs: rec('prefs', { sound: z.boolean().default(true), sa: s(3), letterOpened: z.boolean().default(false), welcomed: z.boolean().default(false), igLater: z.boolean().default(false), samples: z.enum(['on', 'off']).optional(), remind: z.object({ morning: z.boolean(), posts: z.boolean(), winners: z.boolean(), inbox: z.boolean(), hour: z.number().int().min(5).max(22) }).optional() }),
 };
 export type Kind = keyof typeof kinds;
 export type Item<K extends Kind> = z.infer<(typeof kinds)[K]>;

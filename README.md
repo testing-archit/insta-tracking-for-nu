@@ -55,7 +55,9 @@ GitHub does all the testing and building, because the server is small. The serve
 - **What is live:** `curl https://avni.architgupta.tech/api/health` shows the commit.
 - **Go back:** on the server, add `TAG=<full commit id>` to `/srv/avni/.env` and run `sudo docker compose up -d` there. Remove the line and run it again to follow `main`. The database isn't rolled back.
 - **Settings:** edit `/srv/avni/.env` on the server, then `sudo docker compose up -d`.
-- `deploy/compose.yml` is copied to the server by hand: `scp deploy/compose.yml tiffin-relay:/srv/avni/`, then the same command.
+- **The server** is an Azure VM (Central India, 1 GB of memory and 2 GB of swap) on a student subscription. Its credit ends on 31 December 2027, and Azure stops the VM when it runs out. `ssh avni-azure` works only from the address allowed in the `avni-nsg` firewall.
+- **Copied by hand:** `scp deploy/compose.yml avni-azure:/srv/avni/`, and `scp -r deploy/edge/. avni-azure:/srv/edge/` for HTTPS (Caddy) and updates (Watchtower). Then run `sudo docker compose up -d` in that folder. Start `edge` first on a new server, because it makes the network the app joins.
+- **If the app moves,** change `SERVER` in the workflow too. Point DNS at the new server before adding a site to the Caddyfile: failed certificate tries are limited to five an hour.
 
 ## Put it on another machine
 

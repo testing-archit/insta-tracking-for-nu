@@ -22,7 +22,7 @@ const listener = () => listeners[process.env.TRANSCRIBE_PROVIDER || 'deepgram'];
 
 export const FEATURES = {
   concepts: 'Concepts from ideas', hooks: 'Opening lines', script: 'Scripts', caption: 'Captions', plan: 'Shot lists and checklists', review: 'Script review', captions_roman: 'Subtitle spelling', openings: 'Alternate openings',
-  inquiry: 'Brand messages', reply: 'Replies', memo: 'Weekly memo', sort: 'Comment sorting', contract: 'Contract reader', agents: 'Agents', chat: 'Ask', transcribe: 'Transcription',
+  inquiry: 'Brand messages', reply: 'Replies', memo: 'Weekly memo', sort: 'Comment sorting', contract: 'Contract reader', numbers: 'Numbers from screenshots', agents: 'Agents', chat: 'Ask', transcribe: 'Transcription',
 } as const;
 export type Feature = keyof typeof FEATURES;
 export interface Limits { budget: number; transcribeBudget: number; off: Feature[] }
