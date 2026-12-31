@@ -1,6 +1,7 @@
 // What is happening when, and what each project needs next.
 import { STAGES } from './constants.ts';
 import type { Item } from './schema.ts';
+import { dealEvents } from './areas/deals.ts';
 
 type Project = Item<'project'>;
 export interface Extra { shootdays: Item<'shootday'>[]; stories: Item<'storyplan'>[]; collabs: Item<'collab'>[]; setlists: Item<'setlist'>[] }
@@ -23,6 +24,7 @@ export function eventsOf(projects: Project[], deals: Item<'deal'>[], more?: Extr
     if (d.payBy && d.stage !== 'Paid' && !d.payments.length) out.push({ ...base, key: `${d.id}-pay`, date: d.payBy, type: 'money', note: 'Payment due to you' });
     for (const x of d.payments) if (x.due && !x.paidOn) out.push({ ...base, key: `${d.id}-${x.id}`, date: x.due, type: 'money', note: `${x.label || 'Payment'} due to you` });
   }
+  for (const { id, ...e } of dealEvents(deals)) out.push({ ...e, time: '', open: ['deal', id], drag: '' });
   if (more) {
     const base = { time: '', drag: '', sample: false }, page = (p: string): ['page', string] => ['page', p];
     for (const x of more.shootdays) if (x.date && x.items.length) out.push({ ...base, key: `${x.id}-film`, date: x.date, time: x.start, type: 'shoot', title: x.place ? `Filming at ${x.place}` : 'Filming day', note: `${x.items.length} ${x.items.length === 1 ? 'project' : 'projects'} to film`, open: page('calendar/filming') });
