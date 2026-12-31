@@ -4,6 +4,7 @@ import { blank } from '../shared/constants';
 import { Head } from './App';
 import { create, getItem, remove, save, useAll, useItem, type Item, type Kind } from './store';
 import { Sheet, undoable } from './ui';
+import { Empty } from './parts';
 
 type Making = Extract<Kind, keyof typeof blank>;
 export interface Line { title: string; note?: string; end?: ReactNode; img?: string }
@@ -23,7 +24,7 @@ export function Shelf<K extends Making>({ kind, label, add, sub, tabs, empty, li
 }) {
   const s = useShelf(kind), all = [...useAll(kind)].sort(sort ?? ((a, b) => b.updatedAt - a.updatedAt));
   return <><Head action={<button className="btn solid" onClick={() => s.make(start?.())}>{add}</button>}>{sub}</Head>{tabs}{above}
-    {all.length ? <ul className="rows">{all.map((x) => { const l = line(x); return <li key={x.id}><button className="row" onClick={() => s.show(x.id)}>{l.img && <img src={l.img} alt="" loading="lazy" />}<span><strong>{l.title}</strong>{l.note && <small className="clip">{l.note}</small>}</span>{l.end !== undefined && <em>{l.end}</em>}</button></li>; })}</ul> : <p className="empty">{empty}</p>}
+    {all.length ? <ul className="rows">{all.map((x) => { const l = line(x); return <li key={x.id}><button className="row" onClick={() => s.show(x.id)}>{l.img && <img src={l.img} alt="" loading="lazy" />}<span><strong>{l.title}</strong>{l.note && <small className="clip">{l.note}</small>}</span>{l.end !== undefined && <em>{l.end}</em>}</button></li>; })}</ul> : <Empty>{empty}</Empty>}
     {below}{s.open && <Editor kind={kind} id={s.open} label={label} onClose={s.close} foot={foot}>{children}</Editor>}</>;
 }
 /** Up, down and remove for anything in an ordered list. */

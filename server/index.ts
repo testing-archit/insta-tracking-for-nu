@@ -1,6 +1,6 @@
 import fs from 'node:fs';
 import path from 'node:path';
-import { DATA, HOST, PORT, ROOT } from './config.ts';
+import { HOST, PORT, ROOT } from './config.ts';
 import { often } from './areas/index.ts';
 import { letterNames } from './areas/stage.ts';
 import { backup, db, one, patchItem } from './db.ts';
@@ -10,6 +10,7 @@ import * as jobs from './jobs.ts';
 import { freshRates } from './money.ts';
 import { remind, sortNew } from './more.ts';
 import { addFirstAdmins, linkFor } from './people.ts';
+import { freshen, prepare, upgrade } from './pages.ts';
 import { check } from './social.ts';
 import { daily } from './work.ts';
 
@@ -26,10 +27,11 @@ const seed = path.join(ROOT, 'seed.json');
 if (!one("SELECT 1 FROM items WHERE id = 'kit'") && fs.existsSync(seed)) patchItem('kit', 'kit', JSON.parse(fs.readFileSync(seed, 'utf8')));
 
 jobs.start();
-const timer = setInterval(() => { daily(); check(); sortNew(); void remind().catch((e) => console.error('Reminders:', e)); void freshRates(); often(); }, 5 * 60_000);
+const timer = setInterval(() => { daily(); check(); sortNew(); void remind().catch((e) => console.error('Reminders:', e)); void freshRates(); often(); void freshen(server).catch((e) => console.error('Public pages:', e)); }, 5 * 60_000);
 setTimeout(check, 3000).unref();
 daily();
 void useTestToken();
 void freshRates();
-server.listen(PORT, HOST, () => console.log(`Listening on ${HOST}:${PORT}`));
+await prepare(); upgrade(server);
+server.listen(PORT, HOST, () => { console.log(`Listening on ${HOST}:${PORT}`); void freshen(server).catch((e) => console.error('Public pages:', e)); });
 process.on('SIGTERM', () => { clearInterval(timer); jobs.stop(); server.close(() => { db.close(); process.exit(0); }); server.closeAllConnections(); });

@@ -5,6 +5,7 @@ import { toast, useWide } from '../ui';
 import { EnquiryNote, FanLine, KeepIt, Left, useEnquiries, WindowBar, type Enquiry } from '../areas/fans';
 import { Saved } from './Instagram';
 import type { Overview } from './Pulse';
+import { Empty, useBusy } from '../parts';
 
 interface Message { id: string; mine: boolean; text: string; at: number; kind: string; reaction: string }
 interface Thread { person: string; username: string; until: number; messages: Message[] }
@@ -70,7 +71,7 @@ export function Messages({ o, open }: { o: Overview; open?: string }) {
   const chips = [['all', 'All', all.length], ['waiting', 'Waiting for you', all.filter(waits).length], ['open', 'Can reply here', all.filter((x) => x.until > 0).length], ['brands', 'Brands', all.filter((x) => brand(x.person)).length]] as const;
   return <>
     {o.notes.messages && <p className="missing">Instagram wouldn’t share your conversations. It said: {o.notes.messages}</p>}
-    {data && !all.length && !o.notes.messages && <p className="empty">No conversations yet.</p>}
+    {data && !all.length && !o.notes.messages && <Empty>No conversations yet.</Empty>}
     {all.length > 0 && <WindowBar threads={all} />}
     {all.length > 0 && <div className="dm" ref={frame}>
       <div className="dm-list">
@@ -93,11 +94,11 @@ export function Messages({ o, open }: { o: Overview; open?: string }) {
 }
 
 function Chat({ t, text, setText, reload, ask, onAsk }: { t: Thread; text: string; setText: (v: string) => void; reload: () => unknown; ask?: Enquiry; onAsk: (list: Enquiry[]) => void }) {
-  const [busy, setBusy] = useState(false), list = useRef<HTMLOListElement>(null), box = useRef<HTMLTextAreaElement>(null), profile = t.username ? `https://www.instagram.com/${encodeURIComponent(t.username)}/` : 'https://www.instagram.com/direct/inbox/';
+  const [busy, busily] = useBusy(), list = useRef<HTMLOListElement>(null), box = useRef<HTMLTextAreaElement>(null), profile = t.username ? `https://www.instagram.com/${encodeURIComponent(t.username)}/` : 'https://www.instagram.com/direct/inbox/';
   const { id: newest, at } = t.messages.at(-1)!, day = dayName(at), when = /^(Today|Yesterday)$/.test(day) ? day.toLowerCase() : `on ${day}`;
   useLayoutEffect(() => { const l = list.current; if (l) l.scrollTop = l.scrollHeight; }, [newest]); // moves the chat only, never the page
   useEffect(() => { const b = box.current; if (b) { b.style.height = 'auto'; b.style.height = `${Math.min(b.scrollHeight + 2, 160)}px`; } }, [text]);
-  const send = async () => { setBusy(true); try { await post(`/api/instagram/messages/${t.person}`, { message: text }); setText(''); toast('Message sent'); await reload(); } catch (e) { toast((e as Error).message); } setBusy(false); };
+  const send = () => busily(async () => { await post(`/api/instagram/messages/${t.person}`, { message: text }); setText(''); toast('Message sent'); await reload(); });
   return <section className="dm-chat" aria-label={`Chat with ${name(t)}`}>
     <header><a className="dm-back" href={base} aria-label="All messages"><svg viewBox="0 0 20 20" width="20" height="20" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="M12.5 4 6.500 10l6 6" /></svg></a><Face of={name(t)} />
       <div><h2>{name(t)}</h2><p>{t.until ? <>Reply here until {until(t.until)}, <Left until={t.until} /></> : `Last message ${when}`}</p></div>

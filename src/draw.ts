@@ -1,6 +1,7 @@
 // Pictures made in the browser: covers, carousel slides and the year card. Everything stays on her device until she saves it.
 import type { FileRow } from './api';
 import { upload } from './api';
+import { saveFile } from './parts';
 
 export const W = 1080, FONT = '"Host Grotesk Variable", sans-serif';
 export const TINT: Record<string, [string, string]> = { Paper: ['#ffffff', '#10262b'], Ink: ['#10262b', '#ffffff'], Rose: ['#b02a4c', '#ffffff'], Photo: ['#1b3a42', '#ffffff'] };
@@ -37,4 +38,4 @@ export function drawSlide(g: CanvasRenderingContext2D, s: { title: string; text:
 }
 export const blobOf = (c: HTMLCanvasElement) => new Promise<Blob>((ok, no) => c.toBlob((b) => (b ? ok(b) : no(new Error('The picture could not be made.'))), 'image/jpeg', 0.93));
 export const keep = async (c: HTMLCanvasElement, name: string): Promise<FileRow> => upload(await blobOf(c), `${name.replace(/[/\\?%*:|"<>]/g, ' ').trim().slice(0, 80) || 'Picture'}.jpg`, () => {});
-export async function download(c: HTMLCanvasElement, name: string) { const a = document.createElement('a'), u = URL.createObjectURL(await blobOf(c)); a.href = u; a.download = `${name}.jpg`; a.click(); setTimeout(() => URL.revokeObjectURL(u), 5000); }
+export async function download(c: HTMLCanvasElement, name: string) { saveFile(`${name}.jpg`, await blobOf(c)); }

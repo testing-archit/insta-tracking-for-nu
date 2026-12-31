@@ -2,8 +2,9 @@
 import { useState } from 'react';
 import type { FileRow } from '../api';
 import { toast } from '../ui';
+import { saveFile } from '../parts';
 
-const save = (f: File) => { const a = document.createElement('a'), u = URL.createObjectURL(f); a.href = u; a.download = f.name; a.click(); setTimeout(() => URL.revokeObjectURL(u), 10_000); };
+const save = (f: File) => { saveFile(f.name, f); };
 export const canShare = (f: File) => !!navigator.canShare?.({ files: [f] });
 /** Shares right away. Gives back false when the phone wants another tap first, which happens after a long download. */
 export async function share(f: File): Promise<boolean> {

@@ -15,7 +15,7 @@ import { RULES } from './ai/tasks.ts';
 import { DATA, dayIn, plain, Problem, PUBLIC_URL, seal, TZ, unseal } from './config.ts';
 import { all, allItems, getItem, getSetting, one, patchItem, run, setSetting } from './db.ts';
 import * as ig from './instagram.ts';
-import { account, act, allowed, api, resting, SCOPES, words } from './instagram.ts';
+import { account, act, allowed, api, SCOPES, words } from './instagram.ts';
 import { handle, once, Stop } from './jobs.ts';
 import * as media from './media.ts';
 import { posts } from './work.ts';

@@ -8,6 +8,7 @@ import { Bars, brief, Clock, DayGrid, Delta, dm, hourName, n0, Path, PostMap, Py
 import { fromIso } from '../store';
 import { Count } from '../areas/celebrate-motion';
 import type { Ig } from './Insights';
+import { Empty, count } from '../parts';
 
 type Row = { name: string; value: number };
 type Groups = Partial<Record<'age' | 'gender' | 'country' | 'city', Row[]>>;
@@ -71,7 +72,7 @@ export function Latest({ posts, span = 12, n = 8 }: { posts: Post[]; span?: numb
 export function Library({ posts, span = 8 }: { posts: Post[]; span?: number }) {
   const { go } = useApp(), dots = posts.filter((p) => p.igMediaId && (p.metrics.reach ?? 0) > 0).map((p) => ({ id: p.igMediaId, title: p.title, x: p.metrics.reach!, y: (((p.metrics.likes ?? 0) + (p.metrics.comments ?? 0) + (p.metrics.saves ?? 0) + (p.metrics.shares ?? 0)) / p.metrics.reach!) * 100, views: p.metrics.views ?? 0 })); if (dots.length < 8) return null;
   const midX = median(dots.map((d) => d.x)), midY = median(dots.map((d) => d.y)), gems = dots.filter((d) => d.x < midX && d.y >= midY).length;
-  return <Panel title="All your posts, by reach and reaction" span={span}><PostMap dots={dots} midX={midX} midY={midY} onOpen={(id) => go(`instagram/posts/${id}`)} /><p className="under-chart">Left to right: how many people saw it, each step about three times the last. Up: how many of them reacted. {gems} {gems === 1 ? 'post' : 'posts'} at the top left did well with a small crowd and could be worth remaking.</p></Panel>;
+  return <Panel title="All your posts, by reach and reaction" span={span}><PostMap dots={dots} midX={midX} midY={midY} onOpen={(id) => go(`instagram/posts/${id}`)} /><p className="under-chart">Left to right: how many people saw it, each step about three times the last. Up: how many of them reacted. {count(gems, 'post')} at the top left did well with a small crowd and could be worth remaking.</p></Panel>;
 }
 export function Hold({ posts, span = 4 }: { posts: Post[]; span?: number }) {
   const { go } = useApp(), list = posts.filter((p) => p.igMediaId && typeof p.skipRate === 'number').sort((a, b) => b.date.localeCompare(a.date)), all = median(list.map((p) => 100 - p.skipRate!));
@@ -85,7 +86,7 @@ export function Stories({ o, span = 12 }: { o: Overview; span?: number }) {
 interface Waiting { id: string; mediaId?: string; text: string; username: string; at: string; replied: boolean; hidden: boolean }
 export function Answer() {
   const list = (useGet<Waiting[]>('/api/comments', () => 120_000).data ?? []).filter((c) => !c.replied && !c.hidden);
-  return <div className="answer"><header><h2>Comments to answer</h2>{list.length > 0 && <a className="more-link" href="#/instagram/comments">All {list.length}</a>}</header>{list.length ? <ul>{list.slice(0, 5).map((c) => <li key={c.id}><a href="#/instagram/comments"><img src={`/api/instagram/thumb/${c.mediaId}`} alt="" loading="lazy" onError={(e) => { e.currentTarget.style.visibility = 'hidden'; }} /><span><b><CoveredText c={c} /></b><small>{c.username ? `@${c.username}` : 'Someone'}</small></span></a></li>)}</ul> : <p className="empty">You’re all caught up.</p>}</div>;
+  return <div className="answer"><header><h2>Comments to answer</h2>{list.length > 0 && <a className="more-link" href="#/instagram/comments">All {list.length}</a>}</header>{list.length ? <ul>{list.slice(0, 5).map((c) => <li key={c.id}><a href="#/instagram/comments"><img src={`/api/instagram/thumb/${c.mediaId}`} alt="" loading="lazy" onError={(e) => { e.currentTarget.style.visibility = 'hidden'; }} /><span><b><CoveredText c={c} /></b><small>{c.username ? `@${c.username}` : 'Someone'}</small></span></a></li>)}</ul> : <Empty>You’re all caught up.</Empty>}</div>;
 }
 /** The figures a brand asks for first. */
 export function offerRows(o: Overview, posts: Post[]): [string, string][] {
@@ -100,6 +101,6 @@ export function Offer({ o, posts, onCopy }: { o: Overview; posts: Post[]; onCopy
 }
 
 export function Weekdays({ posts, span = 4 }: { posts: Post[]; span?: number }) {
-  const { names, rows } = { names: ['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun'], rows: posts.filter((p) => p.igMediaId && p.date && p.metrics.views !== undefined) }, by = names.map((name, i) => { const v = rows.filter((p) => (fromIso(p.date).getDay() + 6) % 7 === i).map((p) => p.metrics.views!); return { name, value: median(v), note: `${v.length} ${v.length === 1 ? 'post' : 'posts'}`, n: v.length }; });
+  const { names, rows } = { names: ['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun'], rows: posts.filter((p) => p.igMediaId && p.date && p.metrics.views !== undefined) }, by = names.map((name, i) => { const v = rows.filter((p) => (fromIso(p.date).getDay() + 6) % 7 === i).map((p) => p.metrics.views!); return { name, value: median(v), note: `${count(v.length, 'post')}`, n: v.length }; });
   return rows.length < 7 ? null : <Panel title="Views by weekday" aside={<span className="aside">Middle post</span>} span={span}><Bars rows={by} tone={5} /></Panel>;
 }

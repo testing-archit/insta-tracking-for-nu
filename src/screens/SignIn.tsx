@@ -2,13 +2,14 @@ import { useEffect, useState, type FormEvent } from 'react';
 import type { Me } from '../../shared/access';
 import { post } from '../api';
 import { Icon, type IconName } from '../icons';
+import { Hint } from '../parts';
 
 /** What the studio holds, drawn on a few of the reel frames. */
 const MARKS: Record<number, IconName> = { 1: 'idea', 4: 'music', 6: 'heart', 7: 'trend', 9: 'calendar', 11: 'content', 14: 'chat', 16: 'sent' };
 
 export function Password({ label, value, onChange, fresh, hint, autoFocus }: { label: string; value: string; onChange: (v: string) => void; fresh?: boolean; hint?: string; autoFocus?: boolean }) {
   const [shown, setShown] = useState(false), id = fresh ? 'new-password' : 'password';
-  return <div className="field"><label htmlFor={id}>{label}</label><div className="secret"><input id={id} type={shown ? 'text' : 'password'} autoComplete={fresh ? 'new-password' : 'current-password'} autoCapitalize="none" spellCheck={false} minLength={fresh ? 8 : 1} maxLength={200} value={value} onChange={(e) => onChange(e.target.value)} required autoFocus={autoFocus} /><button type="button" aria-pressed={shown} aria-label={shown ? 'Hide password' : 'Show password'} onClick={() => setShown(!shown)}>{shown ? 'Hide' : 'Show'}</button></div>{hint && <p className="hint">{hint}</p>}</div>;
+  return <div className="field"><label htmlFor={id}>{label}</label><div className="secret"><input id={id} type={shown ? 'text' : 'password'} autoComplete={fresh ? 'new-password' : 'current-password'} autoCapitalize="none" spellCheck={false} minLength={fresh ? 8 : 1} maxLength={200} value={value} onChange={(e) => onChange(e.target.value)} required autoFocus={autoFocus} /><button type="button" aria-pressed={shown} aria-label={shown ? 'Hide password' : 'Show password'} onClick={() => setShown(!shown)}>{shown ? 'Hide' : 'Show'}</button></div>{hint && <Hint>{hint}</Hint>}</div>;
 }
 
 interface Invite { email: string; name: string; role: string; back: boolean }
@@ -39,11 +40,11 @@ export function SignIn({ onIn, photo }: { onIn: (me: Me) => void; photo: boolean
           </> : <>
             <div className="field"><label htmlFor="email">Email</label><input id="email" type="email" inputMode="email" autoComplete="username" autoCapitalize="none" value={email} onChange={(e) => setEmail(e.target.value)} required autoFocus /></div>
             <Password label="Password" value={pass} onChange={(v) => { setPass(v); setAsked(false); }} />
-            {asked && <div className="field"><label htmlFor="code">Code from your authenticator app</label><input id="code" autoComplete="one-time-code" autoCapitalize="characters" value={digits} onChange={(e) => setDigits(e.target.value)} required autoFocus /><p className="hint">Six numbers. A recovery code works too.</p></div>}
+            {asked && <div className="field"><label htmlFor="code">Code from your authenticator app</label><input id="code" autoComplete="one-time-code" autoCapitalize="characters" value={digits} onChange={(e) => setDigits(e.target.value)} required autoFocus /><Hint>Six numbers. A recovery code works too.</Hint></div>}
           </>}
           {error && <p className="error" role="alert">{error}</p>}
           <button className="btn solid big" disabled={busy}>{busy ? 'One moment…' : invite ? 'Save and open the studio' : 'Sign in'}</button>
-          {!invite && <><button type="button" className="btn quiet" aria-expanded={forgot} onClick={() => setForgot(!forgot)}>Forgot your password?</button>{forgot && <p className="hint">Ask an admin of the studio to open Team, choose your name and make you a new password link. It also turns off two-step sign-in.</p>}</>}
+          {!invite && <><button type="button" className="btn quiet" aria-expanded={forgot} onClick={() => setForgot(!forgot)}>Forgot your password?</button>{forgot && <Hint>Ask an admin of the studio to open Team, choose your name and make you a new password link. It also turns off two-step sign-in.</Hint>}</>}
         </form>}
       </div>
     </main>

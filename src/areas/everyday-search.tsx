@@ -6,6 +6,7 @@ import { get } from '../api';
 import { useResults } from '../screens/Insights';
 import { list, useMe, useSynced, when, type Kind } from '../store';
 import { Sheet } from '../ui';
+import { Empty, Hint } from '../parts';
 
 type X = Record<string, any>;
 interface Hit { key: string; group: string; title: string; note: string; go: () => void; rank: number }
@@ -65,6 +66,6 @@ export function Search({ onClose }: { onClose: () => void }) {
   return <Sheet label="Search" onClose={onClose}><div className="ev-search" ref={box} onKeyDown={keys}>
     <form role="search" onSubmit={(e) => { e.preventDefault(); const h = groups[0]?.its[0]; if (h) pick(h); }}><input type="search" autoFocus aria-label="Search everything" placeholder="Songs, projects, brands, something you said…" value={q} onChange={(e) => setQ(e.target.value)} autoComplete="off" autoCapitalize="none" enterKeyHint="search" /></form>
     <p className="sr" role="status">{words ? `${hits.length + said.length} found` : ''}</p>
-    {!words ? <p className="hint">Searches what’s on this device, so it works without a connection. Words inside recordings need one.</p> : groups.length ? groups.map((g) => <div key={g.name}><h3>{g.name}<small>{g.its.length}</small></h3><ul className="rows">{g.its.slice(0, few).map((h) => <li key={h.key}><button className="row" onClick={() => pick(h)}><span><strong>{h.title}</strong>{h.note && <small className="clip">{h.note}</small>}</span></button></li>)}</ul>{g.its.length > few && <p className="hint">{g.its.length - few} more. Add a word to narrow it down.</p>}</div>) : <p className="empty">Nothing here matches “{q.trim()}”.</p>}
+    {!words ? <Hint>Searches what’s on this device, so it works without a connection. Words inside recordings need one.</Hint> : groups.length ? groups.map((g) => <div key={g.name}><h3>{g.name}<small>{g.its.length}</small></h3><ul className="rows">{g.its.slice(0, few).map((h) => <li key={h.key}><button className="row" onClick={() => pick(h)}><span><strong>{h.title}</strong>{h.note && <small className="clip">{h.note}</small>}</span></button></li>)}</ul>{g.its.length > few && <Hint>{g.its.length - few} more. Add a word to narrow it down.</Hint>}</div>) : <Empty>Nothing here matches “{q.trim()}”.</Empty>}
   </div></Sheet>;
 }

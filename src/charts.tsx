@@ -1,12 +1,11 @@
 import { useEffect, useRef, useState, type KeyboardEvent, type PointerEvent, type ReactNode } from 'react';
 import { Icon, type IconName } from './icons';
-import { fromIso } from './store';
+import { dm, fromIso, n0 } from '../shared/format';
+export { dm, n0 };
 import { Count } from './areas/celebrate-motion';
 
-export const n0 = (n: number) => Math.round(n).toLocaleString('en-IN');
 /** 1,240 stays whole; 40,011 becomes 40K and 1,20,000 becomes 1.2 lakh. */
 export const brief = (n: number) => { const f = (x: number) => (x >= 100 ? Math.round(x) : Math.round(x * 10) / 10).toLocaleString('en-IN'); return Math.abs(n) >= 1e7 ? `${f(n / 1e7)} crore` : Math.abs(n) >= 1e5 ? `${f(n / 1e5)} lakh` : Math.abs(n) >= 1e4 ? `${f(n / 1e3)}K` : n0(n); };
-export const dm = (d: string) => fromIso(d).toLocaleDateString('en-IN', { day: 'numeric', month: 'short' });
 const thumb = (id: string) => `/api/instagram/thumb/${id}`;
 export function useWidth<T extends HTMLElement>(): [React.RefObject<T | null>, number, number] { const ref = useRef<T>(null), [w, setW] = useState(0), [h, setH] = useState(0); useEffect(() => { const el = ref.current; if (!el) return; const o = new ResizeObserver(([e]) => { setW(Math.round(e.contentRect.width)); setH(Math.round(e.contentRect.height)); }); o.observe(el); return () => o.disconnect(); }, []); return [ref, w, h]; }
 /** Round numbers for the scale: 0, 500, 1,000 … */

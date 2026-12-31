@@ -3,8 +3,8 @@
   "private": true,
   "type": "module",
   "scripts": {
-    "dev": "vite",
-    "build": "tsc --noEmit && vite build",
+    "dev": "node server/index.ts dev",
+    "build": "tsc --noEmit && next build",
     "start": "node server/index.ts",
     "test": "node --test test/*.test.ts",
     "test:ui": "node e2e/run.ts",
@@ -13,24 +13,23 @@
     "letters": "node server/index.ts letters"
   },
   "dependencies": {
+    "next": "^16.5.3",
     "web-push": "^4.0.0",
     "yazl": "^3.3.1",
     "zod": "^4.6.7"
   },
   "devDependencies": {
     "@fontsource-variable/anek-devanagari": "^6.0.0",
-    "@fontsource-variable/host-grotesk": "^6.0.0",
+    "@fontsource-variable/host-grotesk": "^6.0.1",
     "@types/node": "^26.6.12",
     "@types/react": "^19.3.4",
     "@types/react-dom": "^19.3.0",
     "@types/web-push": "^3.6.4",
     "@types/yazl": "^3.3.1",
-    "@vitejs/plugin-react": "^6.4.0",
     "playwright-core": "^1.66.1",
     "react": "^19.3.1",
     "react-dom": "^19.3.1",
-    "typescript": "^7.1.2",
-    "vite": "^8.4.6"
+    "typescript": "^7.1.2"
   },
   "engines": {
     "node": ">=24"

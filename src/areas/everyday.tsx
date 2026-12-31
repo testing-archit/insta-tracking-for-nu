@@ -10,9 +10,8 @@ import { Choice, Field, Recorder, Select, Sheet, Switch, toast } from '../ui';
 import { applyLook, LOOKS, setLook, useLook, type Look } from './everyday-look';
 import { Search } from './everyday-search';
 import { NewTask } from './everyday-tasks';
+import { Hint, Pair } from '../parts';
 
-/** Pages anyone can open without signing in, by address. */
-export const open: Record<string, () => ReactNode> = {};
 
 const Glass = () => <svg viewBox="0 0 20 20" width="20" height="20" fill="none" stroke="currentColor" strokeWidth="1.7" strokeLinecap="round" aria-hidden="true"><path d="M13 13l4 4M14.500 8.800a5.700 5.700 0 1 1-11.400 0 5.700 5.700 0 0 1 11.400 0Z" /></svg>;
 const Plus = () => <svg viewBox="0 0 20 20" width="22" height="22" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" aria-hidden="true"><path d="M10 4v12M4 10h12" /></svg>;
@@ -48,7 +47,7 @@ export function Everywhere() {
 
 export function LookChoice() {
   const look = useLook();
-  return <section><h2>Light or dark</h2><Choice hideLabel label="Look" value={look} options={LOOKS} onChange={(v) => setLook(v as Look)} /><p className="hint">For this device only. Automatic follows your phone. Your media kit, invoices and anything you print stay light.</p></section>;
+  return <section><h2>Light or dark</h2><Choice hideLabel label="Look" value={look} options={LOOKS} onChange={(v) => setLook(v as Look)} /><Hint>For this device only. Automatic follows your phone. Your media kit, invoices and anything you print stay light.</Hint></section>;
 }
 
 const hours = Array.from({ length: 24 }, (_, h): [string, string] => [String(h), h === 0 ? '12 midnight' : h === 12 ? '12 noon' : `${h % 12} ${h < 12 ? 'am' : 'pm'}`]);
@@ -57,7 +56,7 @@ export function QuietHours() {
   const { quiet, sunday, badge } = usePrefs(), set = (p: Partial<typeof quiet>) => savePrefs({ quiet: { ...quiet, ...p } });
   return <><Switch label="On Sunday, a nudge to plan the week" on={sunday.on} onChange={(on) => savePrefs({ sunday: { ...sunday, on } })} />{sunday.on && <Select label="Sunday at" value={String(sunday.hour)} onChange={(h) => savePrefs({ sunday: { ...sunday, hour: Number(h) } })} options={hours.slice(8, 22)} />}
     <Switch label="Number on the app icon" hint="Comments from the last week, posts to approve and tasks for you. Shows once notifications are allowed" on={badge} onChange={(on) => savePrefs({ badge: on })} />
-    <Switch label="Quiet hours" hint="Nothing buzzes. What still matters comes when they end" on={quiet.on} onChange={(on) => set({ on })} />{quiet.on && <><div className="pair"><Select label="Quiet from" value={String(quiet.from)} onChange={(h) => set({ from: Number(h) })} options={hours} /><Select label="Until" value={String(quiet.to)} onChange={(h) => set({ to: Number(h) })} options={hours} /></div>{quiet.from === quiet.to && <p className="hint">Both times are the same, so there are no quiet hours.</p>}</>}</>;
+    <Switch label="Quiet hours" hint="Nothing buzzes. What still matters comes when they end" on={quiet.on} onChange={(on) => set({ on })} />{quiet.on && <><Pair><Select label="Quiet from" value={String(quiet.from)} onChange={(h) => set({ from: Number(h) })} options={hours} /><Select label="Until" value={String(quiet.to)} onChange={(h) => set({ to: Number(h) })} options={hours} /></Pair>{quiet.from === quiet.to && <Hint>Both times are the same, so there are no quiet hours.</Hint>}</>}</>;
 }
 
 // Home, the way this person likes it

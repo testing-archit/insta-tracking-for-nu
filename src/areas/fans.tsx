@@ -1,15 +1,14 @@
 // Fans: song requests ranked, comments into ideas, notes on regulars, a cover over unkind words, brand enquiries, the 24-hour clock and nice things.
-import { useEffect, useState, type ReactNode } from 'react';
+import { useEffect, useState } from 'react';
 import { CLOSING, leftWords, rankRequests, unkind } from '../../shared/areas/fans';
 import { useApp } from '../App';
 import { post, useGet } from '../api';
 import { n0 } from '../charts';
 import { Icon } from '../icons';
-import { ago, create, fromIso, remove, restore, save, savePrefs, useAll, useCan, useItem, usePrefs, type Item } from '../store';
+import { ago, create, remove, restore, save, savePrefs, useAll, useCan, useItem, usePrefs, type Item } from '../store';
 import { Field, Select, Sheet, Switch, toast, undoable } from '../ui';
+import { Empty, Hint, count, dm } from '../parts';
 
-/** Pages anyone can open without signing in, by address. */
-export const open: Record<string, () => ReactNode> = {};
 
 interface Said { id: string; mediaId?: string; text: string; username: string; at: string; sort: string; about: string; post: string; hidden?: boolean; replied?: boolean }
 const ms = (at: string) => Date.parse(at.replace('+0000', 'Z')) || 0, date = (n: number) => new Date(n).toLocaleDateString('en-IN', { day: 'numeric', month: 'short', year: 'numeric' }), oops = (e: unknown) => toast((e as Error).message);
@@ -19,11 +18,11 @@ const people = (n: number) => `${n0(n)} ${n === 1 ? 'person' : 'people'}`;
 export function RequestRanks({ comments }: { comments: Said[] }) {
   const { edit } = useApp(), songs = useAll('song'), projects = useAll('project'), list = rankRequests(comments.filter((c) => !c.hidden)), top = Math.max(1, ...list.map((r) => r.people)), [who, setWho] = useState<string | null>(null);
   const same = (a: string, b: string) => a.trim().toLowerCase() === b.trim().toLowerCase();
-  const add = (title: string, asks: number) => create('song', { title, notes: `Asked for in comments ${asks} ${asks === 1 ? 'time' : 'times'}` });
+  const add = (title: string, asks: number) => create('song', { title, notes: `Asked for in comments ${count(asks, 'time')}` });
   return <ol className="asked">{list.map((r, i) => {
     const song = r.title ? songs.find((s) => same(s.title, r.title)) : undefined, made = song && projects.filter((p) => p.songId === song.id).sort((a, b) => Number(b.stage === 'Published') - Number(a.stage === 'Published'))[0], day = made?.publishedOn || made?.date;
     return <li key={r.key || 'none'}><b className="place">{r.key ? i + 1 : ''}</b><div><strong>{r.title || 'No song named'}</strong><i className="thin-bar"><u style={{ width: `${(r.people / top) * 100}%` }} /></i>
-      <p>{people(r.people)}{r.asks > r.people && `, ${r.asks} comments`}, last {ago(r.last)}{made && <> · <a href={`#/content/project/${made.id}`}>{made.stage === 'Published' ? `Posted${day ? ` ${fromIso(day).toLocaleDateString('en-IN', { day: 'numeric', month: 'short' })}` : ''}` : 'Reel planned'}</a></>}</p>
+      <p>{people(r.people)}{r.asks > r.people && `, ${r.asks} comments`}, last {ago(r.last)}{made && <> · <a href={`#/content/project/${made.id}`}>{made.stage === 'Published' ? `Posted${day ? ` ${dm(day)}` : ''}` : 'Reel planned'}</a></>}</p>
       {who === r.key && <div className="askers">{r.who.length > 0 && <p>{r.who.map((u) => `@${u}`).join(', ')}</p>}{r.texts.slice(0, 5).map((t, n) => <q key={n}>{t}</q>)}</div>}</div>
       <div className="actions">{r.title && (song ? <button className="btn small" onClick={() => edit('song', song.id)}>In your songs</button> : <button className="btn small" onClick={() => { add(r.title, r.asks); toast('Added to your songs'); }}>Add to songs</button>)}
         {r.title && !made && <button className="btn small" onClick={() => edit('project', create('project', { title: `Singing ${r.title}`, songId: song?.id ?? add(r.title, r.asks), pillar: 'Music', stage: 'Planning', brief: `${people(r.people)} asked for this in comments.` }))}>Plan a reel</button>}
@@ -40,14 +39,14 @@ export function useCover(list: Said[]) {
   return {
     over,
     note: (c: Said) => <div className="covered"><p>This may be unkind, so it’s covered. It’s still on Instagram, and nothing about it has changed there.</p><button className="btn" onClick={() => setShown([...shown, c.id])}>Show it</button></div>,
-    bar: list.length > 0 && <p className="cover-bar"><span>{!on ? 'Unkind comments aren’t being covered.' : n ? `${n} ${n === 1 ? 'comment here is' : 'comments here are'} covered. ${n === 1 ? 'It' : 'They'} may be unkind.` : all.length ? 'You’ve uncovered the unkind ones.' : 'Nothing here looks unkind.'}</span>{n > 0 && <button className="btn small quiet" onClick={() => setShown([...new Set([...shown, ...all.map((c) => c.id)])])}>{n === 1 ? 'Uncover it' : `Uncover all ${n}`}</button>}{on && all.length > n && <button className="btn small quiet" onClick={() => setShown([])}>Cover again</button>}<button className="btn small quiet" onClick={() => setSet(true)}>What gets covered</button></p>,
+    bar: list.length > 0 && <p className="cover-bar"><span>{!on ? 'Unkind comments aren’t being covered.' : n ? `${count(n, 'comment here is', 'comments here are')} covered. ${n === 1 ? 'It' : 'They'} may be unkind.` : all.length ? 'You’ve uncovered the unkind ones.' : 'Nothing here looks unkind.'}</span>{n > 0 && <button className="btn small quiet" onClick={() => setShown([...new Set([...shown, ...all.map((c) => c.id)])])}>{n === 1 ? 'Uncover it' : `Uncover all ${n}`}</button>}{on && all.length > n && <button className="btn small quiet" onClick={() => setShown([])}>Cover again</button>}<button className="btn small quiet" onClick={() => setSet(true)}>What gets covered</button></p>,
     sheet: set && <CoverSheet onClose={() => setSet(false)} />,
   };
 }
 function CoverSheet({ onClose }: { onClose: () => void }) {
   const p = usePrefs();
   return <Sheet label="What gets covered" onClose={onClose}><Switch label="Cover unkind comments" hint="Only here, on your own screens. Nobody on Instagram sees a difference." on={p.coverUnkind ?? true} onChange={(coverUnkind) => savePrefs({ coverUnkind })} />
-    <Field label="Your own words to cover" rows={3} value={p.coverWords ?? ''} onChange={(coverWords) => savePrefs({ coverWords })} placeholder="One on each line, or with commas" hint="Any comment with one of these is covered." /><p className="hint">Comments sorted as unkind are covered too. Ones that haven’t been sorted yet are checked against a short list of insults. It can miss some, or cover one that’s fine, so covered comments are always counted and one tap shows them.</p></Sheet>;
+    <Field label="Your own words to cover" rows={3} value={p.coverWords ?? ''} onChange={(coverWords) => savePrefs({ coverWords })} placeholder="One on each line, or with commas" hint="Any comment with one of these is covered." /><Hint>Comments sorted as unkind are covered too. Ones that haven’t been sorted yet are checked against a short list of insults. It can miss some, or cover one that’s fine, so covered comments are always counted and one tap shows them.</Hint></Sheet>;
 }
 
 // Notes about people
@@ -72,10 +71,10 @@ interface Person { username: string; comments: number; posts: number; answered: 
 export function Regulars() {
   const { data, error } = useGet<Person[]>('/api/instagram/people'), notes = useAll('fan'), [open, setOpen] = useState(''), [find, setFind] = useState(''), q = find.trim().toLowerCase().replace(/^@/, '');
   const noted = new Map(notes.map((f) => [f.username.toLowerCase(), f])), rest = notes.filter((f) => data && !data.some((p) => p.username.toLowerCase() === f.username.toLowerCase())), fits = (u: string) => { const f = noted.get(u.toLowerCase()); return !q || `${u} ${f?.note ?? ''} ${f?.who ?? ''}`.toLowerCase().includes(q); };
-  const top = Math.max(1, ...(data ?? []).map((p) => p.comments)), row = (u: string, p?: Person) => { const f = noted.get(u.toLowerCase()); return <li key={u}><button className="fan" onClick={() => setOpen(u)}><i aria-hidden="true">{(/[a-z0-9]/i.exec(u)?.[0] ?? '?').toUpperCase()}</i><span><strong>@{u}{f?.who && <b>{f.who}</b>}</strong>{f?.note ? <span className="fan-note">{f.note}</span> : p && <small>“<CoveredText c={{ text: p.lastText, sort: 'Praise' }} />”</small>}{p && <span className="thin-bar"><u style={{ width: `${(p.comments / top) * 100}%` }} /></span>}</span><em>{p ? <>{p.comments} comments<small>on {p.posts} {p.posts === 1 ? 'post' : 'posts'}{p.answered < p.comments && `, ${p.comments - p.answered} unanswered`}</small></> : <small>From your notes</small>}</em></button></li>; };
+  const top = Math.max(1, ...(data ?? []).map((p) => p.comments)), row = (u: string, p?: Person) => { const f = noted.get(u.toLowerCase()); return <li key={u}><button className="fan" onClick={() => setOpen(u)}><i aria-hidden="true">{(/[a-z0-9]/i.exec(u)?.[0] ?? '?').toUpperCase()}</i><span><strong>@{u}{f?.who && <b>{f.who}</b>}</strong>{f?.note ? <span className="fan-note">{f.note}</span> : p && <small>“<CoveredText c={{ text: p.lastText, sort: 'Praise' }} />”</small>}{p && <span className="thin-bar"><u style={{ width: `${(p.comments / top) * 100}%` }} /></span>}</span><em>{p ? <>{p.comments} comments<small>on {count(p.posts, 'post')}{p.answered < p.comments && `, ${p.comments - p.answered} unanswered`}</small></> : <small>From your notes</small>}</em></button></li>; };
   return <>{error && <p className="error">{error}</p>}
-    {(data?.length || notes.length) ? <><div className="field fan-find"><label htmlFor="fan-find">Find someone</label><input id="fan-find" type="search" value={find} onChange={(e) => setFind(e.target.value)} placeholder="A name, or a word from your note" /></div><ul className="fans">{data?.filter((p) => fits(p.username)).map((p) => row(p.username, p))}{rest.filter((f) => fits(f.username)).map((f) => row(f.username))}</ul></> : data && <p className="empty">Nobody has commented more than once on the posts read so far. This fills in as comments come in.</p>}
-    <p className="hint">People who comment often, counted from comments this app has read. Tap someone to write a note about them. It’s all kept on this server and never sent to the AI.</p>{open && <FanSheet username={open} onClose={() => setOpen('')} />}</>;
+    {(data?.length || notes.length) ? <><div className="field fan-find"><label htmlFor="fan-find">Find someone</label><input id="fan-find" type="search" value={find} onChange={(e) => setFind(e.target.value)} placeholder="A name, or a word from your note" /></div><ul className="fans">{data?.filter((p) => fits(p.username)).map((p) => row(p.username, p))}{rest.filter((f) => fits(f.username)).map((f) => row(f.username))}</ul></> : data && <Empty>Nobody has commented more than once on the posts read so far. This fills in as comments come in.</Empty>}
+    <Hint>People who comment often, counted from comments this app has read. Tap someone to write a note about them. It’s all kept on this server and never sent to the AI.</Hint>{open && <FanSheet username={open} onClose={() => setOpen('')} />}</>;
 }
 
 // Nice things: her own copy of kind words
@@ -90,11 +89,11 @@ export function NiceThings() {
   const praise = comments.filter((c) => c.sort === 'Praise' && !c.hidden && c.text.trim().length > 12 && !hide(c) && !list.some((k) => k.sourceId === c.id)).sort((a, b) => ms(b.at) - ms(a.at)).slice(0, 6);
   const where = (k: Item<'kept'>) => [k.username && (k.from === 'other' ? k.username : `@${k.username}`), k.from === 'comment' ? `on “${k.about || 'a post'}”` : k.from === 'message' ? 'in a message' : '', k.at ? date(k.at) : ''].filter(Boolean).join(', ');
   return <>{pick && <section className="nice-one"><blockquote>{pick.text}</blockquote><footer><span>{where(pick)}</span>{list.length > 1 && <button className="btn small" onClick={() => setN(n + 1)}>Another one</button>}</footer></section>}
-    {!list.length && <p className="empty">Nothing kept yet. Press the heart on a comment or message that made you smile, and it stays here for the harder days.</p>}
+    {!list.length && <Empty>Nothing kept yet. Press the heart on a comment or message that made you smile, and it stays here for the harder days.</Empty>}
     {list.length > 0 && <ul className="nice">{list.map((k) => <li key={k.id}><p>{k.text}</p><footer><small>{where(k)}</small><button className="btn small quiet" aria-label={`Remove: ${k.text.slice(0, 40)}`} onClick={() => { remove(k.id); undoable(k.id, 'Removed'); }}>Remove</button></footer></li>)}</ul>}
     <div className="cols even">{praise.length > 0 && <section><h2>Kind words you haven’t kept</h2><ul className="rows">{praise.map((c) => <li key={c.id}><div className="row still"><span><strong>{c.text}</strong><small>{c.username ? `@${c.username}` : 'Someone'}, {ago(ms(c.at))}</small></span><em><KeepIt from="comment" id={c.id} text={c.text} username={c.username} about={c.post} at={ms(c.at)} /></em></div></li>)}</ul></section>}
       <section><h2>Add one yourself</h2><Field label="What they said" rows={2} value={mine} onChange={setMine} /><Field label="Who said it" value={by} onChange={setBy} /><button className="btn" disabled={!mine.trim()} onClick={() => { create('kept', { from: 'other', text: mine.trim().slice(0, 4000), username: by.trim().slice(0, 60), at: Date.now() }); setMine(''); setBy(''); toast('Kept in Nice things'); }}>Keep it here</button></section></div>
-    <p className="hint">These are your own copies, so they stay even if the comment or message is deleted on Instagram. They’re never sent to the AI.</p></>;
+    <Hint>These are your own copies, so they stay even if the comment or message is deleted on Instagram. They’re never sent to the AI.</Hint></>;
 }
 
 // Under a comment: keep it, or turn it into something to film

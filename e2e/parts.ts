@@ -52,7 +52,7 @@ const insta = http.createServer(async (req, res) => {
 });
 await new Promise<void>((r) => insta.listen(0, '127.0.0.1', r));
 const graph = `http://127.0.0.1:${(insta.address() as net.AddressInfo).port}`;
-const env = { ...process.env, DATA_DIR: dir, PORT: String(port), PUBLIC_URL: url, NODE_ENV: 'test', ADMIN_EMAILS: 'singer@example.com', RETRY_MS: '20', GEMINI_API_KEY: '', DEEPGRAM_API_KEY: '', INSTAGRAM_TEST_TOKEN: '', META_WEBHOOK_TOKEN: '', BACKUP_URL: '', ...(online ? { META_APP_ID: '1', META_APP_SECRET: 'stand-in', META_CONFIG_ID: '2', INSTAGRAM_GRAPH_URL: graph } : { META_APP_ID: '', META_APP_SECRET: '', META_CONFIG_ID: '', INSTAGRAM_GRAPH_URL: '' }) };
+const env: NodeJS.ProcessEnv = { ...process.env, DATA_DIR: dir, PORT: String(port), PUBLIC_URL: url, NODE_ENV: 'test', ADMIN_EMAILS: 'singer@example.com', RETRY_MS: '20', GEMINI_API_KEY: '', DEEPGRAM_API_KEY: '', INSTAGRAM_TEST_TOKEN: '', META_WEBHOOK_TOKEN: '', BACKUP_URL: '', ...(online ? { META_APP_ID: '1', META_APP_SECRET: 'stand-in', META_CONFIG_ID: '2', INSTAGRAM_GRAPH_URL: graph } : { META_APP_ID: '', META_APP_SECRET: '', META_CONFIG_ID: '', INSTAGRAM_GRAPH_URL: '' }) };
 const server = spawn(process.execPath, ['--disable-warning=ExperimentalWarning', path.join(import.meta.dirname, 'server.ts')], { env, stdio: ['ignore', 'ignore', 'pipe'] });
 let log = ''; server.stderr.on('data', (d) => { log += d; });
 for (let i = 0; i < 80; i++) { try { await fetch(`${local}/api/health`); break; } catch { await new Promise((r) => setTimeout(r, 100)); } }
@@ -92,6 +92,20 @@ async function drag(from: string, to: string) {
 
 const tools = { p, ctx, dir, local, url, ok, shot, watch, open, field, press, settle, day, item, items, posts, wrote, fresh };
 const parts: Record<string, () => Promise<void>> = {
+  async offline() {
+    const heads = [['home', /Good |Home/], ['content', 'Content'], ['calendar', 'Calendar'], ['music', 'Music'], ['agents', 'Agents'], ['brands', 'Brands'], ['insights', 'Insights'], ['team', 'Team'], ['profile', 'Profile']] as const;
+    await p.evaluate(() => navigator.serviceWorker.ready); await p.waitForFunction(async () => { const c = (await caches.keys())[0]; return !!c && !!(await (await caches.open(c)).match('/')); });
+    await p.reload(); await p.waitForSelector('main h1');
+    await ctx.setOffline(true); await p.reload(); await p.waitForSelector('main h1'); ok('the studio opens with no connection', true);
+    for (const [at, name] of heads) { await open(at); const h = await p.locator('main h1').first().innerText({ timeout: 4000 }).catch(() => ''); ok(`${at} opens with no connection`, typeof name === 'string' ? h === name : name.test(h)); }
+    ok('nothing says it didn’t open', !(await p.getByText('This part didn’t open').count())); await ctx.setOffline(false);
+    // One section's file can't be fetched: the rest of the app stays, and there is a way to try again.
+    const cut = await browser.newContext({ ...phone, serviceWorkers: 'block', storageState: await ctx.storageState() }), c = await cut.newPage(); let stop = false, held = 0;
+    await cut.route('**/_next/static/**', (r) => { if (stop) { held++; return r.abort(); } return r.continue(); });
+    await c.goto(`${local}/#/home`); await c.waitForSelector('main h1'); stop = true; await c.evaluate(() => { location.hash = '#/team'; });
+    const again = c.getByRole('button', { name: 'Try again' }); await again.waitFor(); ok('a section that can’t be fetched says so, and the menu still works', held > 0 && (await c.locator('.tabbar').isVisible()));
+    stop = false; await again.click(); await c.waitForSelector('main h1'); ok('trying again opens it', (await c.locator('main h1').first().innerText()) === 'Team'); await cut.close();
+  },
   async firstday() {
     const main = () => p.locator('main').innerText(), sync = (changes: object[]) => p.evaluate((c) => fetch('/api/sync', { method: 'POST', headers: { 'Content-Type': 'application/json', 'x-avni': '1' }, body: JSON.stringify({ since: 0, changes: c }) }).then(() => {}), changes);
     await p.waitForSelector('text=There’s a letter for you'); await p.waitForTimeout(400); ok('the letter comes first, on its own', !(await p.locator('.welcome').count())); await shot('first-letter');

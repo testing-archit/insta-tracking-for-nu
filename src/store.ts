@@ -5,6 +5,8 @@ import { extra } from '../shared/areas/index';
 import { can, hiddenKinds, type Access, type Me } from '../shared/access';
 import type { Item, Kind } from '../shared/schema';
 
+export { addDays, fromIso, iso, long, today, when } from '../shared/format';
+
 export type { Item, Kind };
 export type Project = Item<'project'>; export type Idea = Item<'idea'>; export type Concept = Item<'concept'>; export type Song = Item<'song'>; export type Take = Item<'take'>; export type Deal = Item<'deal'>;
 export type Invoice = Item<'invoice'>; export type Experiment = Item<'experiment'>; export type Todo = Item<'todo'>; export type Riyaz = Item<'riyaz'>; export type Kit = Item<'kit'>; export type Prefs = Item<'prefs'>; export type Memo = Item<'memo'>; export type Voice = Item<'voice'>;
@@ -105,17 +107,5 @@ export async function loadSamples() {
 }
 export const isEmpty = () => !Object.values(state.items).some((i) => ['idea', 'project', 'song', 'deal', 'take'].includes(i.kind));
 
-// Dates are plain local YYYY-MM-DD strings
-export const iso = (d: Date) => `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
-export const today = () => iso(new Date());
-export const fromIso = (s: string) => { const [y, m, d] = s.split('-').map(Number); return new Date(y, m - 1, d); };
-export const addDays = (s: string, n: number) => { const d = fromIso(s); d.setDate(d.getDate() + n); return iso(d); };
-export const long = (s: string) => fromIso(s).toLocaleDateString('en-IN', { weekday: 'long', day: 'numeric', month: 'long' });
-export function when(s: string): string {
-  const diff = Math.round((fromIso(s).getTime() - fromIso(today()).getTime()) / 864e5);
-  if (diff === 0) return 'today'; if (diff === 1) return 'tomorrow'; if (diff === -1) return 'yesterday';
-  if (diff > 1 && diff < 7) return fromIso(s).toLocaleDateString('en-IN', { weekday: 'long' });
-  return fromIso(s).toLocaleDateString('en-IN', { day: 'numeric', month: 'short', ...(Math.abs(diff) > 300 ? { year: 'numeric' } : {}) });
-}
 export const ago = (ms: number) => { const m = Math.round((Date.now() - ms) / 60_000); return m < 1 ? 'just now' : m < 60 ? `${m} min ago` : m < 1440 ? `${Math.round(m / 60)} h ago` : new Date(ms).toLocaleDateString('en-IN', { day: 'numeric', month: 'short' }); };
 export const rupees = (n: number) => `₹${n.toLocaleString('en-IN', { maximumFractionDigits: 0 })}`;

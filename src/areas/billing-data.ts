@@ -4,6 +4,7 @@ import { amount } from '../../shared/constants';
 import { post } from '../api';
 import { flush, getItem, list, save, today, useAll, useItem, type Deal, type Invoice, type Item } from '../store';
 import { toast } from '../ui';
+import { fail } from '../parts';
 
 export type Client = Item<'client'>; export type Entry = Item<'money'>;
 const START = { upi: '', upiName: '', from: '', payTo: '', gstin: '', gstRate: '', heldRate: '', potRate: '', used: [] as { year: string; n: number }[] };
@@ -46,7 +47,7 @@ export async function approveInvoice(id: string) {
     await flush(); const i = getItem('invoice', id); if (!i) return;
     if (!i.sample) { const { answers: [a] } = await post('/api/billing/numbers', { claims: [{ id, number: i.number.trim(), date: i.date }] }); if (!a.ok) { save('invoice', id, { number: a.free }); toast(`Number ${i.number} was used before. It’s now ${a.free}: look again, then approve.`); return; } }
     save('invoice', id, { status: 'Reviewed' });
-  } catch (e) { toast((e as Error).message); }
+  } catch (e) { fail(e); }
 }
 
 // What has come in

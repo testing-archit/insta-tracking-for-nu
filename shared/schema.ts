@@ -11,7 +11,7 @@ import * as stage from './areas/stage.schema.ts';
 import * as learning from './areas/learning.schema.ts';
 import * as fans from './areas/fans.schema.ts';
 import * as everyday from './areas/everyday.schema.ts';
-import { s, id, ref, ids, day, opt, num, check, checks, base, rec } from './base.ts';
+import { s, id, ref, ids, day, opt, num, check, checks, rec } from './base.ts';
 
 /** Fields the areas add to records that already existed. */
 const added = {

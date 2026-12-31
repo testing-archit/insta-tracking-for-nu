@@ -5,6 +5,7 @@ import { useGet } from '../api';
 import { Icon } from '../icons';
 import { savePrefs, useAll, useItem, usePrefs } from '../store';
 import { Sheet } from '../ui';
+import { SectionHead } from '../parts';
 
 type Ask = Event & { prompt: () => Promise<unknown> };
 let offer: Ask | null = null; // Android's own install question, kept until she presses the button
@@ -34,7 +35,7 @@ export function Welcome() {
   const left = steps.filter((s) => !s[2]).length;
   if (prefs.welcomed || !devices || !left) return null;
   return (
-    <section className="welcome"><div className="section-head"><h2>Make it yours</h2><button className="btn small quiet" onClick={() => savePrefs({ welcomed: true })}>Hide this</button></div>
+    <section className="welcome"><SectionHead title="Make it yours"><button className="btn small quiet" onClick={() => savePrefs({ welcomed: true })}>Hide this</button></SectionHead>
       <ol>{steps.map(([name, note, done, label, act]) => <li key={name} className={done ? 'done' : ''}><span className="tick" aria-hidden="true">{done && <Icon name="yes" />}</span><span><strong>{name}{done && <span className="sr">, done</span>}</strong>{!done && <small>{note}</small>}</span>{!done && <button className="btn small" aria-label={`${label}: ${name}`} onClick={act}>{label}</button>}</li>)}</ol>
       {how && <Sheet label="Put it on your phone" onClose={() => setHow(false)}><AddToPhone /></Sheet>}
     </section>

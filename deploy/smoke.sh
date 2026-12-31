@@ -9,5 +9,7 @@ fail() { echo "FAILED: $1"; docker logs "$name"; exit 1; }
 [ "$(curl -s "$url/api/health")" = "{\"ok\":true,\"build\":\"$2\"}" ] || fail "health"
 [[ "$(curl -fs "$url/")" == *'<div id='* ]] || fail "the page"
 [ "$(curl -s -o /dev/null -w '%{http_code}' "$url/api/files")" = 401 ] || fail "files are not locked"
+for at in kit links; do [[ "$(curl -fs "$url/$at")" == *'isn’t public'* ]] || fail "/$at is not closed on a new install"; done
+[ "$(curl -s -o /dev/null -w '%{http_code}' "$url$(curl -fs "$url/sw.js" | grep -oE '/_next/static/[^"]+\.js' | head -1)")" = 200 ] || fail "the offline files"
 docker exec "$name" sh -c 'printf "1\n00:00:00,000 --> 00:00:01,000\nनमस्ते\n" > /tmp/a.srt && ffmpeg -loglevel error -y -f lavfi -i color=black:s=320x240:d=1 -vf subtitles=/tmp/a.srt -frames:v 1 /tmp/a.png' || fail "ffmpeg cannot burn in subtitles"
 echo "The image works."

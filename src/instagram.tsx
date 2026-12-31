@@ -3,6 +3,7 @@ import { post, useGet } from './api';
 import { Icon } from './icons';
 import type { Ig } from './screens/Insights';
 import { copy, Sheet, toast } from './ui';
+import { fail } from './parts';
 
 /** Starts sign-in on Meta's own page, or says what is still missing. */
 export function useConnect() {
@@ -10,7 +11,7 @@ export function useConnect() {
   const connect = async () => {
     if (!s) return void toast('Couldn’t reach the server. Check your connection and try again.');
     if (!s.configured || !s.https) return setHelp(true);
-    try { location.href = (await post('/api/instagram/connect')).url; } catch (e) { toast((e as Error).message); }
+    try { location.href = (await post('/api/instagram/connect')).url; } catch (e) { fail(e); }
   };
   return { s, connect, sheet: help && s && <Sheet label="Connect Instagram" onClose={() => setHelp(false)}><p className="lead">Signing in isn’t switched on yet. These come first, and they only need doing once.</p><Setup s={s} /></Sheet> };
 }

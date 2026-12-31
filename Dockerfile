@@ -3,14 +3,17 @@ WORKDIR /app
 COPY package*.json ./
 RUN npm ci
 COPY . .
-RUN npm run build && npm prune --omit=dev
+# The compiler and image tools are only needed to build, and are most of the size.
+RUN npm run build && npm prune --omit=dev --omit=optional && rm -rf .next/cache
 
 FROM node:24-alpine
 # ffmpeg prepares recordings; the fonts are for subtitles burned into videos, Hindi included.
 RUN apk add --no-cache ffmpeg font-noto font-noto-devanagari
 WORKDIR /app
 ENV NODE_ENV=production DATA_DIR=/data HOST=0.0.0.0 PORT=4170
-COPY --from=build /app/dist ./dist
+COPY --from=build /app/.next ./.next
+COPY public ./public
+COPY next.config.mjs ./
 COPY --from=build /app/node_modules ./node_modules
 COPY server ./server
 COPY shared ./shared

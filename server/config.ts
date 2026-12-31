@@ -5,7 +5,7 @@ import path from 'node:path';
 export const ROOT = path.join(import.meta.dirname, '..');
 if (process.env.NODE_ENV !== 'test') try { process.loadEnvFile(path.join(ROOT, '.env')); } catch { /* settings come from the environment */ }
 const env = process.env;
-export const DIST = path.join(ROOT, 'dist');
+export const BUILT = path.join(ROOT, '.next');
 export const DATA = env.DATA_DIR || path.join(ROOT, 'data');
 export const PORT = Number(env.PORT || 4170);
 export const HOST = env.HOST || '127.0.0.1';

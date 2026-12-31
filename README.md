@@ -78,7 +78,7 @@ GitHub does all the testing and building, because the server is small. The serve
 Any Linux machine with Docker, 1 GB of free memory or swap to spare, and an HTTPS proxy in front.
 
 1. DNS: point an A record at the machine.
-2. Copy the project over without `data`, `node_modules` and `dist`, and create `.env` there with `PUBLIC_URL=https://your.address` (`chmod 600 .env`).
+2. Copy the project over without `data`, `node_modules` and `.next`, and create `.env` there with `PUBLIC_URL=https://your.address` (`chmod 600 .env`).
 3. `docker compose up -d --build`. It listens on 127.0.0.1:4170 only.
 4. Caddy: `your.address { reverse_proxy 127.0.0.1:4170 }`. If Caddy runs in its own container without host networking, put both on one Docker network and use `avni:4170`.
 5. `docker compose cp letter.txt avni:/data/letter.txt`

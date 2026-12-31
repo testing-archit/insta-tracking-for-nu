@@ -5,9 +5,9 @@ import { post, useGet } from '../api';
 import { Icon, type IconName } from '../icons';
 import { ago, create, fromIso, flush, getItem, newId, remove, save, sync, useAll, useItem, type Item } from '../store';
 import { copy, Field, Sample, Switch, Tabs, toast } from '../ui';
+import { Empty, Hint, SectionHead, count, fail } from '../parts';
 
 type Suggestion = Item<'suggestion'>;
-type Report = Item<'report'>;
 interface Agent { id: string; name: string; group: 'Plan' | 'Create' | 'Learn' | 'Reply'; report: boolean; does: string; when: string; on: boolean; ready: boolean; job: { status: string; note: string; at: number } | null }
 const ICONS: Record<string, IconName> = { planner: 'calendar', scout: 'idea', brands: 'brands', coach: 'insights', comments: 'chat', ask: 'chat', reels: 'content', working: 'trend', feedback: 'heart', dos: 'yes' };
 const GROUPS = [['Plan', 'Plan'], ['Create', 'Create'], ['Learn', 'Learn from your posts'], ['Reply', 'Reply']] as const;
@@ -23,27 +23,27 @@ function useTeam() {
   // Suggestions arrive with the next sync, so ask for one whenever an agent's last run changes.
   const runs = data?.map((a) => `${a.job?.status} ${a.job?.at}`).join();
   useEffect(() => { if (runs) void sync(); }, [runs]);
-  const run = async (a: Agent) => { try { await flush(); await post(`/api/agents/${a.id}/run`); await reload(); } catch (e) { toast((e as Error).message); } };
+  const run = async (a: Agent) => { try { await flush(); await post(`/api/agents/${a.id}/run`); await reload(); } catch (e) { fail(e); } };
   return { data, error, reload, run };
 }
 function Team() {
   const { data, error, reload, run } = useTeam(), waiting = useWaiting(), reports = useAll('report');
-  const turn = async (a: Agent, on: boolean) => { try { await post(`/api/agents/${a.id}`, { on }); await reload(); toast(on ? `${a.name} will run ${a.when[0].toLowerCase()}${a.when.slice(1)}` : `${a.name} runs only when you press Run`); } catch (e) { toast((e as Error).message); } };
+  const turn = async (a: Agent, on: boolean) => { try { await post(`/api/agents/${a.id}`, { on }); await reload(); toast(on ? `${a.name} will run ${a.when[0].toLowerCase()}${a.when.slice(1)}` : `${a.name} runs only when you press Run`); } catch (e) { fail(e); } };
   return (
     <>
       <Head>They look through your studio, make suggestions and write reports. Nothing is changed, posted or sent until you say so.</Head>{tabs('team')}
       {error && <p className="error" role="alert">{error}</p>}
       <div className="cols"><div>
         <section><h2>Waiting for you</h2>
-          {waiting.length ? <ul className="proposals">{waiting.map((s) => <Card key={s.id} s={s} from />)}</ul> : <p className="empty">Nothing waiting. Run an agent and its suggestions will show up here.</p>}</section>
+          {waiting.length ? <ul className="proposals">{waiting.map((s) => <Card key={s.id} s={s} from />)}</ul> : <Empty>Nothing waiting. Run an agent and its suggestions will show up here.</Empty>}</section>
       </div><div>
         <section>{GROUPS.map(([group, title]) => <Fragment key={group}><h2>{title}</h2><ul className="agents">{data?.filter((a) => a.group === group).map((a) => { const busy = isBusy(a); return (
           <li key={a.id}><span className="chip"><Icon name={ICONS[a.id] ?? 'agents'} /></span>
             <div><div className="section-head"><h3>{a.name}</h3><button className="btn small" aria-label={`Run ${a.name}`} disabled={busy || !a.ready} onClick={() => run(a)}>{busy ? 'Looking…' : 'Run'}</button></div><p>{a.does}</p>
               {a.job?.note && !busy && <p className={a.job.status === 'failed' ? 'said error' : 'said'}>{a.job.note} <small>{ago(a.job.at)}</small></p>}
               {a.report && !busy && reports.some((r) => r.agent === a.id) && <p><a href={`#/agents/reports/${a.id}`}>Read the report</a></p>}
-              {a.ready ? <Switch label={`Run by itself ${a.when[0].toLowerCase()}${a.when.slice(1)}`} on={a.on} onChange={(on) => turn(a, on)} /> : <p className="hint">Needs Instagram. <a href="#/profile/settings">Connect it</a></p>}</div></li>); })}</ul></Fragment>)}
-          <p className="hint">Agents send what they read to Google’s Gemini and count towards your monthly writing limit. Email addresses and lyrics saved in their own fields stay here.</p></section>
+              {a.ready ? <Switch label={`Run by itself ${a.when[0].toLowerCase()}${a.when.slice(1)}`} on={a.on} onChange={(on) => turn(a, on)} /> : <Hint>Needs Instagram. <a href="#/profile/settings">Connect it</a></Hint>}</div></li>); })}</ul></Fragment>)}
+          <Hint>Agents send what they read to Google’s Gemini and count towards your monthly writing limit. Email addresses and lyrics saved in their own fields stay here.</Hint></section>
       </div></div>
     </>
   );
@@ -66,11 +66,11 @@ function OneReport({ a, run }: { a: Agent; run: (a: Agent) => void }) {
   const add = (text: string) => { const id = create('todo', { title: text }); toast('Added to your list', () => remove(id)); };
   return (
     <>
-      <section className="summary"><div className="section-head"><h2>{a.name}</h2><div className="actions">{all.length > 1 && <select aria-label="Report date" value={r!.day} onChange={(e) => setPicked(e.target.value)}>{all.map((x) => <option key={x.id} value={x.day}>{day(x.day)}</option>)}</select>}<button className="btn small" disabled={busy || !a.ready} onClick={() => { setPicked(''); run(a); }}>{busy ? 'Looking…' : r ? 'Run again' : 'Run'}</button></div></div>
-        {r ? <><p className="lead">{r.note}{r.sample && <Sample />}</p><p className="hint">{all.length === 1 && `${day(r.day)}. `}{r.basis}</p></> : <p className="empty">{a.does}</p>}
-        {!a.ready ? <p className="hint">Needs Instagram. <a href="#/profile/settings">Connect it</a></p> : a.job && !busy && (!r || a.job.status === 'failed' || a.job.note !== r.note) && !picked && a.job.note && <p className={a.job.status === 'failed' ? 'error' : 'hint'} role="status">{a.job.note}</p>}</section>
+      <section className="summary"><SectionHead title={a.name}><div className="actions">{all.length > 1 && <select aria-label="Report date" value={r!.day} onChange={(e) => setPicked(e.target.value)}>{all.map((x) => <option key={x.id} value={x.day}>{day(x.day)}</option>)}</select>}<button className="btn small" disabled={busy || !a.ready} onClick={() => { setPicked(''); run(a); }}>{busy ? 'Looking…' : r ? 'Run again' : 'Run'}</button></div></SectionHead>
+        {r ? <><p className="lead">{r.note}{r.sample && <Sample />}</p><Hint>{all.length === 1 && `${day(r.day)}. `}{r.basis}</Hint></> : <Empty>{a.does}</Empty>}
+        {!a.ready ? <Hint>Needs Instagram. <a href="#/profile/settings">Connect it</a></Hint> : a.job && !busy && (!r || a.job.status === 'failed' || a.job.note !== r.note) && !picked && a.job.note && <p className={a.job.status === 'failed' ? 'error' : 'hint'} role="status">{a.job.note}</p>}</section>
       {r && <div className="findings">{r.sections.filter((x) => x.items.length || x.tone !== 'plain').map((x) => <section key={x.title} className={x.tone}><h2>{x.tone !== 'plain' && <span className="mark"><Icon name={x.tone === 'good' ? 'yes' : 'no'} /></span>}{x.title}</h2>
-        {x.items.length ? <ul>{x.items.map((i, n) => <li key={n}><p>{i.text}</p><details><summary>Evidence</summary><ul className="points">{i.because.map((b, k) => <li key={k}>{b}</li>)}</ul></details>{a.id === 'dos' && x.tone === 'good' && <button className="btn small" onClick={() => add(i.text)}>Add to my list</button>}</li>)}</ul> : <p className="empty">Nothing stood out here.</p>}</section>)}</div>}
+        {x.items.length ? <ul>{x.items.map((i, n) => <li key={n}><p>{i.text}</p><details><summary>Evidence</summary><ul className="points">{i.because.map((b, k) => <li key={k}>{b}</li>)}</ul></details>{a.id === 'dos' && x.tone === 'good' && <button className="btn small" onClick={() => add(i.text)}>Add to my list</button>}</li>)}</ul> : <Empty>Nothing stood out here.</Empty>}</section>)}</div>}
     </>
   );
 }
@@ -96,7 +96,7 @@ function Card({ s, from }: { s: Suggestion; from?: boolean }) {
     }
     if (s.action === 'message') { await copy(s.text, 'Copied. Paste it wherever you talk to them.'); return set({ state: 'accepted' }); }
     setBusy(true);
-    try { await post(`/api/comments/${s.ref}/reply`, { message: s.text }); set({ state: 'accepted' }); toast('Reply posted'); } catch (e) { toast((e as Error).message); }
+    try { await post(`/api/comments/${s.ref}/reply`, { message: s.text }); set({ state: 'accepted' }); toast('Reply posted'); } catch (e) { fail(e); }
     setBusy(false);
   };
   const p = s.action === 'schedule' ? getItem('project', s.ref) : undefined;
@@ -107,10 +107,10 @@ function Card({ s, from }: { s: Suggestion; from?: boolean }) {
       <h3>{heading}{s.sample && <Sample />}</h3>
       {['message', 'comment'].includes(s.action) ? (done ? <p>{s.text}</p> : <Field label={s.action === 'message' ? 'Message' : 'Reply'} rows={2} value={s.text} onChange={(text) => set({ text })} />)
         : s.action === 'schedule' ? <ul className="points">{s.shootDate && <li>Shoot on {day(s.shootDate)}{p?.shootDate && !done && `, instead of ${day(p.shootDate)}`}</li>}{s.date && <li>Post on {day(s.date)}{p?.date && !done && `, instead of ${day(p.date)}`}</li>}</ul>
-        : <>{s.text && <p>{s.text}</p>}{s.action === 'project' && <>{s.hook && <p><strong>Opens with</strong> {s.hook}</p>}{s.shots.length > 0 && <details><summary>{s.shots.length} {s.shots.length === 1 ? 'shot' : 'shots'}</summary><ol className="points">{s.shots.map((x, n) => <li key={n}>{x}</li>)}</ol></details>}</>}
+        : <>{s.text && <p>{s.text}</p>}{s.action === 'project' && <>{s.hook && <p><strong>Opens with</strong> {s.hook}</p>}{s.shots.length > 0 && <details><summary>{count(s.shots.length, 'shot')}</summary><ol className="points">{s.shots.map((x, n) => <li key={n}>{x}</li>)}</ol></details>}</>}
           {s.action === 'experiment' && <p><strong>Watch</strong> {METRIC_NAMES[s.measure].toLowerCase()}</p>}{s.date && <p><strong>{s.action === 'project' ? 'Post on' : 'By'}</strong> {day(s.date)}</p>}</>}
-      {s.why && <p className="hint">{s.why}</p>}
-      {done ? <p className="hint">{s.state === 'accepted' ? 'Done' : 'Dismissed'}</p> : <div className="actions"><button className="btn small solid" disabled={busy} onClick={accept}>{USE[s.action]}</button>{s.ref && ['schedule', 'message'].includes(s.action) && <button className="btn small" onClick={() => edit(s.action === 'schedule' ? 'project' : 'deal', s.ref)}>{s.action === 'schedule' ? 'Open project' : 'Open deal'}</button>}<button className="btn small quiet" onClick={() => { set({ state: 'dismissed' }); toast('Dismissed', () => set({ state: 'waiting' })); }}>Dismiss</button></div>}
+      {s.why && <Hint>{s.why}</Hint>}
+      {done ? <Hint>{s.state === 'accepted' ? 'Done' : 'Dismissed'}</Hint> : <div className="actions"><button className="btn small solid" disabled={busy} onClick={accept}>{USE[s.action]}</button>{s.ref && ['schedule', 'message'].includes(s.action) && <button className="btn small" onClick={() => edit(s.action === 'schedule' ? 'project' : 'deal', s.ref)}>{s.action === 'schedule' ? 'Open project' : 'Open deal'}</button>}<button className="btn small quiet" onClick={() => { set({ state: 'dismissed' }); toast('Dismissed', () => set({ state: 'waiting' })); }}>Dismiss</button></div>}
     </li>
   );
 }

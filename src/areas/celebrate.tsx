@@ -1,5 +1,5 @@
 // New Year on Home, a short burst of confetti for real wins, and the switch for all of it.
-import { useEffect, useRef, useState, type CSSProperties, type ReactNode } from 'react';
+import { useEffect, useRef, useState, type CSSProperties } from 'react';
 import { clock, firstName, season, wins, type Seen } from '../../shared/areas/celebrate';
 import { useGet } from '../api';
 import { useAll, useMe, useSynced } from '../store';
@@ -7,7 +7,6 @@ import { Switch, toast } from '../ui';
 import { byItself, isCalm, isOn, setOn, useOn } from './celebrate-motion';
 import { play } from './celebrate-sky';
 
-export const open: Record<string, () => ReactNode> = {};
 
 /** The time. Tests can put their own clock here. */
 const now = () => (window as any).avniNow?.() ?? Date.now();

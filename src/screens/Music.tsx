@@ -14,6 +14,7 @@ import { Compare, Originals, Range, Requests, SetlistPage, Setlists } from './Vo
 import { NOTES } from '../pitch';
 import { safeUrl } from './Content';
 import { SongPermissions, stagePage } from '../areas/stage';
+import { Empty, Hint, Pair } from '../parts';
 
 const tabs = (at: string) => <Tabs base="music" at={at} items={[['songs', 'Songs'], ['recordings', 'Recordings'], ['practice', 'Practice'], ['originals', 'Your songs'], ['setlists', 'Setlists'], ['gigs', 'Gigs'], ['releases', 'Releases'], ['range', 'Range'], ['requests', 'Requests']]} />;
 export function Music({ route }: { route: string[] }) {
@@ -35,7 +36,7 @@ function Songs() {
       <Head action={<button className="btn solid" onClick={() => make('song')}>New song</button>}>Songs, credits and permissions.</Head>{tabs('songs')}
       <SingToday />
       <div className="filters" role="group" aria-label="Show">{['All', ...SONG_STAGES].map((s) => <button key={s} aria-pressed={stage === s} onClick={() => setStage(s)}>{s}</button>)}</div>
-      {shown.length ? <ul className="rows">{shown.map((s) => <li key={s.id}><button className="row" onClick={() => edit('song', s.id)}><span><strong>{s.title || 'Untitled song'}{s.sample && <Sample />}</strong><small>{[s.artist, s.mood].filter(Boolean).join(', ') || s.stage}</small></span><em>{s.sa && `Sa is ${s.sa}`}<small>{s.rights === 'Allowed' ? 'Permission noted' : s.rights === 'Not checked' ? 'Rights not checked' : s.rights}</small></em></button></li>)}</ul> : <p className="empty">{songs.length ? 'No songs match. Try another filter.' : 'Add the first song. The one you always end up humming is a good start.'}</p>}
+      {shown.length ? <ul className="rows">{shown.map((s) => <li key={s.id}><button className="row" onClick={() => edit('song', s.id)}><span><strong>{s.title || 'Untitled song'}{s.sample && <Sample />}</strong><small>{[s.artist, s.mood].filter(Boolean).join(', ') || s.stage}</small></span><em>{s.sa && `Sa is ${s.sa}`}<small>{s.rights === 'Allowed' ? 'Permission noted' : s.rights === 'Not checked' ? 'Rights not checked' : s.rights}</small></em></button></li>)}</ul> : <Empty>{songs.length ? 'No songs match. Try another filter.' : 'Add the first song. The one you always end up humming is a good start.'}</Empty>}
     </>
   );
 }
@@ -46,10 +47,10 @@ export function SongSheet({ id, onClose }: { id: string; onClose: () => void }) 
   return (
     <Sheet label="Song" onClose={onClose} foot={<button className="btn quiet" onClick={() => { remove(id); undoable(id, 'Song deleted'); onClose(); }}>Delete song</button>}>
       <Field label="Song" value={s.title} onChange={(title) => set({ title })} autoFocus={!s.title} />
-      <div className="pair"><Field label="Original artist" value={s.artist} onChange={(artist) => set({ artist })} /><Field label="Composer and lyricist" value={s.writers} onChange={(writers) => set({ writers })} /></div>
+      <Pair><Field label="Original artist" value={s.artist} onChange={(artist) => set({ artist })} /><Field label="Composer and lyricist" value={s.writers} onChange={(writers) => set({ writers })} /></Pair>
       <Choice label="How well do you know it?" value={s.stage} options={[...SONG_STAGES]} onChange={(v) => set({ stage: v as Song['stage'] })} />
-      <div className="pair"><Select label="Your Sa for this song" value={s.sa} onChange={(sa) => set({ sa })} options={[['', 'Not set'], ...PITCHES.map((p): [string, string] => [p, p])]} /><Field label="Mood" value={s.mood} onChange={(mood) => set({ mood })} placeholder="Rainy, heartbreak" /></div>
-      <div className="pair"><Select label="Lowest note" value={s.low} onChange={(low) => set({ low })} options={[['', 'Not set'], ...NOTES.map((n): [string, string] => [n, n])]} /><Select label="Highest note" value={s.high} onChange={(high) => set({ high })} options={[['', 'Not set'], ...NOTES.map((n): [string, string] => [n, n])]} /></div>
+      <Pair><Select label="Your Sa for this song" value={s.sa} onChange={(sa) => set({ sa })} options={[['', 'Not set'], ...PITCHES.map((p): [string, string] => [p, p])]} /><Field label="Mood" value={s.mood} onChange={(mood) => set({ mood })} placeholder="Rainy, heartbreak" /></Pair>
+      <Pair><Select label="Lowest note" value={s.low} onChange={(low) => set({ low })} options={[['', 'Not set'], ...NOTES.map((n): [string, string] => [n, n])]} /><Select label="Highest note" value={s.high} onChange={(high) => set({ high })} options={[['', 'Not set'], ...NOTES.map((n): [string, string] => [n, n])]} /></Pair>
       <div className="actions"><button className="btn solid" onClick={() => { noteSung(s); if (s.sa) setSound({ sa: s.sa }); startTanpura(s.sa || undefined); onClose(); go('music/practice'); }}>Practise with tanpura</button><button className="btn" onClick={() => { const pid = create('project', { title: `${s.title} cover`, songId: id, pillar: 'Music', stage: 'Planning', sample: s.sample, checklist: s.checklist.map((c) => ({ ...c })) }); onClose(); edit('project', pid); }}>Start a cover project</button></div>
       {(takes.length > 0 || projects.length > 0) && <ul className="rows">{takes.map((t) => <li key={t.id}><a className="row" href={`#/music/take/${t.fileId}`}><span><strong>{t.title || 'Recording'}</strong><small>{t.best ? 'Best take' : 'Take'}</small></span></a></li>)}{projects.map((p) => <li key={p.id}><button className="row" onClick={() => edit('project', p.id)}><span><strong>{p.title}</strong><small>Project, {p.stage.toLowerCase()}</small></span></button></li>)}</ul>}
       <SongPractice id={id} onClose={onClose} />
@@ -74,11 +75,11 @@ function Recordings() {
     <>
       <Head>Every take, transcribed and searchable.</Head>{tabs('recordings')}
       <div className="actions"><Upload solid accept="video/*,audio/*" label="Upload a recording" onDone={(f) => { if (getPrefs().samples === 'on') clearSamples(); save('take', `take-${f.id}`, { fileId: f.id, title: f.name.replace(/\.\w+$/, ''), owned: true }); toast('Uploaded. It will be written out shortly.'); void reload(); }} /><Recorder label="Record now" onDone={(f) => { if (getPrefs().samples === 'on') clearSamples(); save('take', `take-${f.id}`, { fileId: f.id, title: f.name.replace(/\.\w+$/, ''), owned: true }); void reload(); }} />{list.length > 1 && <a className="btn" href="#/music/compare">Compare two takes</a>}</div>
-      <p className="hint">Upload only what you recorded or are allowed to use.{data && data.used > 0 && ` ${mb(data.used)} of ${mb(data.max)} used.`}</p>
+      <Hint>Upload only what you recorded or are allowed to use.{data && data.used > 0 && ` ${mb(data.used)} of ${mb(data.max)} used.`}</Hint>
       {error && <p className="error">{error}</p>}
       {list.length > 0 && <Field label="Find something you said" type="search" value={q} onChange={setQ} />}
-      {q.trim().length > 1 && found.data && <ul className="rows">{found.data.map((r, n) => <li key={n}><a className="row" href={`#/music/take/${r.fileId}/${r.start}`}><span><strong>{r.text}</strong><small>{r.name}</small></span><em>{short(r.start)}</em></a></li>)}{!found.data.length && <li><p className="empty">Nobody said that in your recordings.</p></li>}</ul>}
-      {list.length ? <ul className="grid big">{list.map((f) => { const t = takes.get(f.id); return <li key={f.id}><a href={`#/music/take/${f.id}`}><Thumb f={f} /><strong>{t?.title || f.name}</strong><small>{f.status === 'uploading' ? 'Upload not finished' : f.status === 'processing' ? 'Preparing' : f.status === 'broken' ? f.error : `${short(f.info.duration).split('.')[0]}${t?.best ? ', best take' : ''}${['queued', 'running'].includes(f.transcript?.status ?? '') ? ', writing it out' : ''}`}</small></a></li>; })}</ul> : data && <p className="empty">No recordings yet. Upload a take from your phone and it gets a waveform, subtitles and suggested cuts.</p>}
+      {q.trim().length > 1 && found.data && <ul className="rows">{found.data.map((r, n) => <li key={n}><a className="row" href={`#/music/take/${r.fileId}/${r.start}`}><span><strong>{r.text}</strong><small>{r.name}</small></span><em>{short(r.start)}</em></a></li>)}{!found.data.length && <li><Empty>Nobody said that in your recordings.</Empty></li>}</ul>}
+      {list.length ? <ul className="grid big">{list.map((f) => { const t = takes.get(f.id); return <li key={f.id}><a href={`#/music/take/${f.id}`}><Thumb f={f} /><strong>{t?.title || f.name}</strong><small>{f.status === 'uploading' ? 'Upload not finished' : f.status === 'processing' ? 'Preparing' : f.status === 'broken' ? f.error : `${short(f.info.duration).split('.')[0]}${t?.best ? ', best take' : ''}${['queued', 'running'].includes(f.transcript?.status ?? '') ? ', writing it out' : ''}`}</small></a></li>; })}</ul> : data && <Empty>No recordings yet. Upload a take from your phone and it gets a waveform, subtitles and suggested cuts.</Empty>}
     </>
   );
 }

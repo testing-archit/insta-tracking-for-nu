@@ -2,7 +2,11 @@ import { ShareFile } from './areas/everyday-share';
 import { useEffect, useId, useRef, useState, type ReactNode } from 'react';
 import type { Check } from '../shared/constants';
 import { askAi, del, mb, post, upload, useFiles, type FileRow } from './api';
+import { Field } from './fields';
 import { newId, restore } from './store';
+import { Empty, Hint, fail } from './parts';
+
+export { Field };
 
 let showToast: (t: { text: string; undo?: () => void }) => void = () => {};
 export const toast = (text: string, undo?: () => void) => showToast({ text, undo });
@@ -41,26 +45,6 @@ export function Sheet({ label, onClose, children, foot, cancel }: { label: strin
   );
 }
 
-type FieldProps = { label: string; value: string; onChange: (v: string) => void; type?: string; rows?: number; placeholder?: string; hint?: string; inputMode?: 'numeric' | 'email' | 'url'; autoFocus?: boolean; aside?: ReactNode; list?: string[] };
-export function Field({ label, value, onChange, type = 'text', rows, hint, aside, list, ...rest }: FieldProps) {
-  const id = useId();
-  const area = useRef<HTMLTextAreaElement>(null);
-  useEffect(() => {
-    const fit = () => { const a = area.current; if (a) { a.style.height = 'auto'; a.style.height = `${a.scrollHeight + 4}px`; } };
-    fit();
-    const id = requestAnimationFrame(fit); // again once the sheet is on screen
-    return () => cancelAnimationFrame(id);
-  }, [value]);
-  return (
-    <div className="field">
-      <div className="field-top"><label htmlFor={id}>{label}</label>{aside}</div>
-      {rows ? <textarea ref={area} id={id} rows={rows} value={value} onChange={(e) => onChange(e.target.value)} {...rest} />
-        : <input id={id} type={type} value={value} list={list?.length ? `${id}-list` : undefined} onChange={(e) => onChange(e.target.value)} {...rest} />}
-      {list && list.length > 0 && <datalist id={`${id}-list`}>{list.map((x) => <option key={x} value={x} />)}</datalist>}
-      {hint && <p className="hint">{hint}</p>}
-    </div>
-  );
-}
 export function Select({ label, value, onChange, options }: { label: string; value: string; onChange: (v: string) => void; options: [string, string][] }) {
   const id = useId();
   return <div className="field"><label htmlFor={id}>{label}</label><select id={id} value={value} onChange={(e) => onChange(e.target.value)}>{options.map(([v, t]) => <option key={v} value={v}>{t}</option>)}</select></div>;
@@ -127,7 +111,7 @@ export function Proposals({ task, id, text, button, use, useLabel = 'Use this', 
   const [busy, setBusy] = useState(false), [list, setList] = useState<{ k: string; v: string }[]>([]);
   const run = async () => {
     setBusy(true);
-    try { setList(pick(await askAi(task, { id, text })).map((v) => ({ k: newId(), v }))); } catch (e) { toast((e as Error).message); }
+    try { setList(pick(await askAi(task, { id, text })).map((v) => ({ k: newId(), v }))); } catch (e) { fail(e); }
     setBusy(false);
   };
   const accept = async (x: { k: string; v: string }) => {
@@ -186,7 +170,7 @@ export function Recorder({ onDone, label = 'Record a voice note' }: { onDone: (f
       r.onstop = async () => {
         stream.getTracks().forEach((t) => t.stop()); setOn(false); setBusy(true);
         const ext = r.mimeType.includes('mp4') ? 'm4a' : 'weba';
-        try { onDone(await upload(new Blob(parts), `Voice note ${new Date().toLocaleString('en-IN', { day: 'numeric', month: 'short', hour: 'numeric', minute: '2-digit' }).replace(/:/g, '.')}.${ext}`, () => {})); } catch (e) { toast((e as Error).message); }
+        try { onDone(await upload(new Blob(parts), `Voice note ${new Date().toLocaleString('en-IN', { day: 'numeric', month: 'short', hour: 'numeric', minute: '2-digit' }).replace(/:/g, '.')}.${ext}`, () => {})); } catch (e) { fail(e); }
         setBusy(false);
       };
       rec.current = r; setSecs(0); r.start(1000); setOn(true);
@@ -202,10 +186,10 @@ export function Files({ ids, onChange, accept = 'image/*,video/*,audio/*,.pdf', 
   const has = ids.map((id) => data?.files.find((f) => f.id === id)).filter((f): f is FileRow => !!f);
   return (
     <div className="files">
-      {error && <p className="hint">{error}</p>}
+      {error && <Hint>{error}</Hint>}
       {has.length > 0 && <ul className="grid">{has.map((f) => <li key={f.id}><a href={f.type === 'image' || f.type === 'other' ? src(f) : `#/music/take/${f.id}`} target={f.type === 'image' || f.type === 'other' ? '_blank' : undefined} rel="noreferrer"><Thumb f={f} /><small>{f.name}</small></a>{extra?.(f)}<ShareFile f={f} quiet /><button className="btn small quiet" onClick={() => onChange(ids.filter((x) => x !== f.id))} aria-label={`Remove ${f.name}`}>Remove</button></li>)}</ul>}
       <div className="actions"><Upload accept={accept} label="Upload files" onDone={(f) => { latest.current = [...latest.current, f.id]; onChange(latest.current); void reload(); }} /><button className="btn" onClick={() => { setPicking(true); void reload(); }}>Choose from uploads</button></div>
-      {picking && <Sheet label="Your uploads" onClose={() => setPicking(false)}>{data?.files.length ? <ul className="grid">{data.files.map((f) => <li key={f.id}><button aria-pressed={ids.includes(f.id)} onClick={() => onChange(ids.includes(f.id) ? ids.filter((x) => x !== f.id) : [...ids, f.id])}><Thumb f={f} /><small>{f.name}</small></button></li>)}</ul> : <p className="empty">Nothing uploaded yet.</p>}</Sheet>}
+      {picking && <Sheet label="Your uploads" onClose={() => setPicking(false)}>{data?.files.length ? <ul className="grid">{data.files.map((f) => <li key={f.id}><button aria-pressed={ids.includes(f.id)} onClick={() => onChange(ids.includes(f.id) ? ids.filter((x) => x !== f.id) : [...ids, f.id])}><Thumb f={f} /><small>{f.name}</small></button></li>)}</ul> : <Empty>Nothing uploaded yet.</Empty>}</Sheet>}
     </div>
   );
 }

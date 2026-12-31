@@ -2,12 +2,13 @@ import { useState } from 'react';
 import { FORMATS, HOOKS, METRICS, PILLARS, STAGES, TEXT_FIELDS } from '../../shared/constants';
 import { METRIC_NAMES } from '../../shared/results';
 import { useApp } from '../App';
-import { askAi, post, useFiles, useGet } from '../api';
+import { askAi, post, useGet } from '../api';
 import { nextStep } from '../plan';
 import { ago, flush, getItem, newId, remove, save, today, useAll, useCan, useItem, type Project } from '../store';
 import { PostOptions, TagSets } from '../areas/posting';
 import { CoverMaker, templateFrom } from './Create';
 import { Checks, Choice, copy, Field, Files, Prompter, Proposals, Sample, Select, Sheet, Title, toast, undoable } from '../ui';
+import { Empty, Hint, Pair, useBusy } from '../parts';
 
 function Translate({ id, use }: { id: string; use: (v: string) => void }) {
   const [to, setTo] = useState('Hinglish');
@@ -15,12 +16,12 @@ function Translate({ id, use }: { id: string; use: (v: string) => void }) {
 }
 export function ProjectPage({ id }: { id: string }) {
   const { go, edit } = useApp(), money = useCan('money'), p = useItem('project', id), songs = useAll('song'), deals = useAll('deal'), series = [...new Set(useAll('project').map((x) => x.series).filter(Boolean))];
-  const [history, setHistory] = useState(false), [prompt, setPrompt] = useState(false), [cover, setCover] = useState(false), [notes, setNotes] = useState<{ notes: { quote: string; problem: string; fix: string }[]; strongest: string } | null>(null), [busy, setBusy] = useState(false);
+  const [history, setHistory] = useState(false), [prompt, setPrompt] = useState(false), [cover, setCover] = useState(false), [notes, setNotes] = useState<{ notes: { quote: string; problem: string; fix: string }[]; strongest: string } | null>(null), [busy, busily] = useBusy();
   const voice = useItem('voice', 'voice');
-  if (!p) return <p className="empty">This project was deleted. <a href="#/content/projects">See all projects</a></p>;
+  if (!p) return <Empty>This project was deleted. <a href="#/content/projects">See all projects</a></Empty>;
   const set = (x: Partial<Project>) => save('project', id, x), song = songs.find((s) => s.id === p.songId), locked = p.stage === 'Scheduled';
   const add = (key: 'shots' | 'checklist') => (v: string) => set({ [key]: [...(getItem('project', id)?.[key] ?? []), ...v.split('\n').filter((t) => t.trim()).map((text) => ({ id: newId(), text: text.replace(/^[-*\d.]+\s*/, ''), done: false }))] });
-  const review = async () => { setBusy(true); try { setNotes(await askAi('review', { id })); } catch (e) { toast((e as Error).message); } setBusy(false); };
+  const review = () => busily(async () => { setNotes(await askAi('review', { id })); });
   const apply = async (n: { quote: string; fix: string }) => {
     const field = (['script', 'hook', 'caption'] as const).find((f) => p[f].includes(n.quote));
     if (!field) { toast('That line has changed since. Copy the suggestion instead.'); return; }
@@ -49,7 +50,7 @@ export function ProjectPage({ id }: { id: string }) {
       </section>
       <section><h2>Footage and files</h2>
         <Files ids={p.fileIds} onChange={(fileIds) => set({ fileIds, finalIds: p.finalIds.filter((x) => fileIds.includes(x)) })} extra={(f) => (f.type === 'video' || f.type === 'image') && <button className="btn small" aria-pressed={p.finalIds.includes(f.id)} onClick={() => set({ finalIds: p.finalIds.includes(f.id) ? p.finalIds.filter((x) => x !== f.id) : p.format === 'Carousel' ? [...p.finalIds, f.id] : [f.id] })}>{p.finalIds.includes(f.id) ? `Posting this${p.format === 'Carousel' ? ` (${p.finalIds.indexOf(f.id) + 1})` : ''}` : 'Post this one'}</button>} />
-        <p className="hint">Upload only what you made or are allowed to use. Tap a recording to cut it and add subtitles.</p>
+        <Hint>Upload only what you made or are allowed to use. Tap a recording to cut it and add subtitles.</Hint>
       </section>
       <section><h2>Post</h2>
         <Field label="Caption" value={p.caption} onChange={(caption) => set({ caption })} rows={4} hint={`${p.caption.length} of 2,200 characters`} aside={p.caption && <button className="btn small" onClick={() => copy(p.caption, 'Caption copied')}>Copy</button>} />
@@ -58,18 +59,18 @@ export function ProjectPage({ id }: { id: string }) {
         {p.caption.trim() && <Translate id={id} use={(caption) => set({ caption })} />}
         <Field label="Words on the cover" value={p.coverText} onChange={(coverText) => set({ coverText })} aside={p.format === 'Reel' && <button className="btn small" onClick={() => setCover(true)}>{p.coverId || p.coverAt >= 0 ? 'Change the cover' : 'Make a cover'}</button>} />
         <Field label="Credits" value={p.credits} onChange={(credits) => set({ credits })} rows={2} placeholder="Singer, composer, lyricist, who held the camera" aside={song && !p.credits && <button className="btn small" onClick={() => set({ credits: [`Song: ${song.title}`, song.artist && `Original artist: ${song.artist}`, song.writers && `Written by: ${song.writers}`].filter(Boolean).join('\n') })}>Fill from song</button>} />
-        <div className="pair"><Field label="Post on" type="date" value={p.date} onChange={(date) => set({ date })} /><Field label="Time" type="time" value={p.time} onChange={(time) => set({ time })} /></div>
+        <Pair><Field label="Post on" type="date" value={p.date} onChange={(date) => set({ date })} /><Field label="Time" type="time" value={p.time} onChange={(time) => set({ time })} /></Pair>
         <Choice label="Pillar" value={p.pillar} options={[...PILLARS]} onChange={(v) => set({ pillar: v as Project['pillar'] })} />
-        <div className="pair"><Field label="Series" value={p.series} onChange={(v) => set({ series: v })} list={series} /><Select label="Opening type" value={p.hookType} onChange={(v) => set({ hookType: v as Project['hookType'] })} options={[['', 'Not set'], ...HOOKS.map((h): [string, string] => [h, h])]} /></div>
+        <Pair><Field label="Series" value={p.series} onChange={(v) => set({ series: v })} list={series} /><Select label="Opening type" value={p.hookType} onChange={(v) => set({ hookType: v as Project['hookType'] })} options={[['', 'Not set'], ...HOOKS.map((h): [string, string] => [h, h])]} /></Pair>
       </section>
       <PostOptions p={p} set={set} />
       </div><div>
       {p.stage === 'Published' && <Numbers p={p} />}
       <section><h2>Plan</h2>
-        <div className="pair"><Field label="Shoot day" type="date" value={p.shootDate} onChange={(shootDate) => set({ shootDate })} /><Select label="Format" value={p.format} onChange={(f) => set({ format: f as Project['format'] })} options={FORMATS.map((f) => [f, f])} /></div>
+        <Pair><Field label="Shoot day" type="date" value={p.shootDate} onChange={(shootDate) => set({ shootDate })} /><Select label="Format" value={p.format} onChange={(f) => set({ format: f as Project['format'] })} options={FORMATS.map((f) => [f, f])} /></Pair>
         <Checks label="Shots" items={p.shots} onChange={(shots) => set({ shots })} add="Add a shot"><Proposals small task="shots" id={id} button={p.script ? 'Turn the script into shots' : 'Suggest a shot list'} pick={(r) => [r.items.join('\n')]} use={add('shots')} useLabel="Add these" /></Checks>
         <Checks label="Checklist" items={p.checklist} onChange={(checklist) => set({ checklist })} add="Add something to remember"><Proposals small task="checklist" id={id} button="Suggest a checklist" pick={(r) => [r.items.join('\n')]} use={add('checklist')} useLabel="Add these" /></Checks>
-        <div className="pair"><Select label="Song" value={p.songId} onChange={(songId) => set({ songId })} options={[['', 'No song'], ...songs.map((s): [string, string] => [s.id, s.title || 'Untitled song'])]} />{money && <Select label="Brand deal" value={p.dealId} onChange={(dealId) => set({ dealId })} options={[['', 'My own post'], ...deals.map((d): [string, string] => [d.id, d.brand || 'Unnamed brand'])]} />}</div>
+        <Pair><Select label="Song" value={p.songId} onChange={(songId) => set({ songId })} options={[['', 'No song'], ...songs.map((s): [string, string] => [s.id, s.title || 'Untitled song'])]} />{money && <Select label="Brand deal" value={p.dealId} onChange={(dealId) => set({ dealId })} options={[['', 'My own post'], ...deals.map((d): [string, string] => [d.id, d.brand || 'Unnamed brand'])]} />}</Pair>
         {(song || deals.some((d) => d.id === p.dealId)) && <div className="actions">{song && <button className="btn small" onClick={() => edit('song', song.id)}>Open song and permissions</button>}{deals.some((d) => d.id === p.dealId) && <button className="btn small" onClick={() => edit('deal', p.dealId)}>Open deal</button>}</div>}
       </section>
       </div></div>
@@ -85,7 +86,7 @@ export function Numbers({ p }: { p: Project }) {
   return <section id="numbers"><h2>How it did</h2><p className="lead">{p.igMediaId ? 'Instagram updates these for you. Anything you type here is used until Instagram sends newer numbers.' : 'Copy these from the post’s insights on Instagram. Leave out what you don’t have.'}</p>
     <Field label="Link to the post" type="url" value={p.url} onChange={(url) => save('project', p.id, { url })} />
     <div className="numbers">{METRICS.map((k) => <Field key={k} label={METRIC_NAMES[k]} inputMode="numeric" value={m?.[k] ?? ''} onChange={(v) => save('metric', `metric-${p.id}`, { projectId: p.id, date: today(), [k]: v, sample: p.sample })} />)}<Field label="Length in seconds" inputMode="numeric" value={p.lengthSec} onChange={(lengthSec) => save('project', p.id, { lengthSec })} /></div>
-    {m && <p className="hint">Entered by you, updated {ago(m.updatedAt)}.</p>}</section>;
+    {m && <Hint>Entered by you, updated {ago(m.updatedAt)}.</Hint>}</section>;
 }
 const LABELS: Record<string, string> = { title: 'Title', brief: 'What it’s about', hook: 'Opening', script: 'Script', caption: 'Caption', coverText: 'Cover', credits: 'Credits' };
 function History({ p, onClose }: { p: Project; onClose: () => void }) {
@@ -95,8 +96,8 @@ function History({ p, onClose }: { p: Project; onClose: () => void }) {
   return (
     <Sheet label="Earlier versions" onClose={onClose}>
       <button className="btn" onClick={async () => { if (await keep('Saved by you')) toast('This version is kept'); }}>Keep this version</button>
-      <p className="hint">Versions are also kept by themselves as you write.</p>{error && <p className="error">{error}</p>}
-      {data?.length === 0 && <p className="empty">No earlier versions yet.</p>}
+      <Hint>Versions are also kept by themselves as you write.</Hint>{error && <p className="error">{error}</p>}
+      {data?.length === 0 && <Empty>No earlier versions yet.</Empty>}
       <ul className="rows">{data?.map((v) => { const changed = TEXT_FIELDS.filter((f) => v.data[f] !== p[f]); return <li key={v.id}><button className="row" aria-expanded={open === v.id} onClick={() => setOpen(open === v.id ? 0 : v.id)}><span><strong>{new Date(v.at).toLocaleString('en-IN', { day: 'numeric', month: 'short', hour: 'numeric', minute: '2-digit' })}</strong><small>{v.note || (changed.length ? `Different: ${changed.map((f) => LABELS[f].toLowerCase()).join(', ')}` : 'Same as now')}</small></span></button>
         {open === v.id && <div className="version">{changed.map((f) => <div key={f}><h3>{LABELS[f]}</h3><p>{v.data[f] || 'Empty'}</p></div>)}{!changed.length && <p>The writing is the same as now.</p>}<button className="btn solid small" onClick={() => void back(v.data)}>Go back to this</button></div>}</li>; })}</ul>
     </Sheet>

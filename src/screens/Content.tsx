@@ -9,6 +9,7 @@ import { Boards, Carousels, Collabs, contentTabs, Hooks, SplitIdeas, Stories, Te
 import { Hashtags } from '../areas/posting';
 import { ProjectPage } from './Project';
 import { ReviewPage } from './Review';
+import { Empty, Hint, Pair, SectionHead, count, fail } from '../parts';
 
 const uniq = (v: string[]) => [...new Set(v.map((x) => x.trim()).filter(Boolean))].sort();
 export const safeUrl = (u: string) => (/^https?:\/\//i.test(u) ? u : '');
@@ -38,7 +39,7 @@ function Projects() {
       <Head action={<button className="btn solid" onClick={() => make('project', { stage: 'Planning' })}>New project</button>}>{n('Ready for review') ? `${n('Ready for review')} waiting for your yes.` : 'Everything you’re making, from idea to posted.'}</Head>
       {tabs('projects')}
       <div className="filters" role="group" aria-label="Show">{['In progress', ...STAGES].map((s) => <button key={s} aria-pressed={stage === s} onClick={() => setStage(s)}>{s}{s !== 'In progress' && n(s) > 0 && <b>{n(s)}</b>}</button>)}</div>
-      {shown.length ? <ul className="cards">{shown.map((p) => { const at = STAGES.indexOf(p.stage); return <li key={p.id}><button className="row" onClick={() => edit('project', p.id)}><span className="steps" aria-hidden="true">{STAGES.map((s, i) => <i key={s} className={i <= at ? 'done' : ''} />)}</span><span><strong>{p.title || 'Untitled'}{p.sample && <Sample />}</strong><small>{p.stage === 'Published' ? 'Posted' : nextStep(p)}</small></span><em><Pill>{p.stage}</Pill><small>{[p.format, p.pillar, p.date && p.stage !== 'Published' && when(p.date)].filter(Boolean).join(', ')}</small></em></button></li>; })}</ul> : <p className="empty">Nothing here yet. Start a project, or turn one of your ideas into one.</p>}
+      {shown.length ? <ul className="cards">{shown.map((p) => { const at = STAGES.indexOf(p.stage); return <li key={p.id}><button className="row" onClick={() => edit('project', p.id)}><span className="steps" aria-hidden="true">{STAGES.map((s, i) => <i key={s} className={i <= at ? 'done' : ''} />)}</span><span><strong>{p.title || 'Untitled'}{p.sample && <Sample />}</strong><small>{p.stage === 'Published' ? 'Posted' : nextStep(p)}</small></span><em><Pill>{p.stage}</Pill><small>{[p.format, p.pillar, p.date && p.stage !== 'Published' && when(p.date)].filter(Boolean).join(', ')}</small></em></button></li>; })}</ul> : <Empty>Nothing here yet. Start a project, or turn one of your ideas into one.</Empty>}
     </>
   );
 }
@@ -52,12 +53,12 @@ function Ideas() {
     && (!needle || [i.title, i.note, i.link, i.mood, i.series, i.campaign, i.board].join(' ').toLowerCase().includes(needle) || said.data?.some((s) => i.fileIds.includes(s.fileId)))).sort((a, b) => b.updatedAt - a.updatedAt), [all, board, pillar, status, needle, said.data]);
   return (
     <>
-      <Head action={<button className="btn solid" onClick={() => make('idea', { board })}>New idea</button>}>{all.length} {all.length === 1 ? 'idea' : 'ideas'} saved.</Head>
+      <Head action={<button className="btn solid" onClick={() => make('idea', { board })}>New idea</button>}>{count(all.length, 'idea')} saved.</Head>
       {tabs('ideas')}
       <Field label="Search ideas and voice notes" type="search" value={q} onChange={setQ} />
       <div className="filters" role="group" aria-label="Pillar and status">{PILLARS.map((p) => <button key={p} aria-pressed={pillar === p} onClick={() => setPillar(pillar === p ? '' : p)}>{p}</button>)}{IDEA_STATUS.map((s) => <button key={s} aria-pressed={status === s} onClick={() => setStatus(status === s ? '' : s)}>{s === 'Project' ? 'Became a project' : s}</button>)}</div>
       {boards.length > 0 && <div className="filters" role="group" aria-label="Boards">{['', ...boards].map((b) => <button key={b} aria-pressed={board === b} onClick={() => setBoard(b)}>{b || 'All boards'}</button>)}</div>}
-      {shown.length ? <ul className="ideas-wall">{shown.map((i) => { const pic = files?.files.find((f) => i.fileIds.includes(f.id) && f.info.thumb); return <li key={i.id}><button onClick={() => edit('idea', i.id)}>{pic && <img src={`/api/files/${pic.id}/thumb`} alt="" loading="lazy" />}<strong>{i.title || i.note.slice(0, 60) || 'Untitled idea'}{i.sample && <Sample />}</strong>{i.note && <p>{i.note}</p>}<small>{[i.pillar, i.mood, i.series, i.status !== 'New' && (i.status === 'Project' ? 'became a project' : i.status.toLowerCase())].filter(Boolean).join(', ')}</small></button></li>; })}</ul> : <p className="empty">{all.length ? 'No ideas match. Clear a filter or try another word.' : 'Drop anything here: a line, a link, a voice note, a picture.'}</p>}
+      {shown.length ? <ul className="ideas-wall">{shown.map((i) => { const pic = files?.files.find((f) => i.fileIds.includes(f.id) && f.info.thumb); return <li key={i.id}><button onClick={() => edit('idea', i.id)}>{pic && <img src={`/api/files/${pic.id}/thumb`} alt="" loading="lazy" />}<strong>{i.title || i.note.slice(0, 60) || 'Untitled idea'}{i.sample && <Sample />}</strong>{i.note && <p>{i.note}</p>}<small>{[i.pillar, i.mood, i.series, i.status !== 'New' && (i.status === 'Project' ? 'became a project' : i.status.toLowerCase())].filter(Boolean).join(', ')}</small></button></li>; })}</ul> : <Empty>{all.length ? 'No ideas match. Clear a filter or try another word.' : 'Drop anything here: a line, a link, a voice note, a picture.'}</Empty>}
     </>
   );
 }
@@ -70,7 +71,7 @@ export function IdeaSheet({ id, onClose }: { id: string; onClose: () => void }) 
   const go = (c?: Concept) => { const pid = toProject(i, c); onClose(); edit('project', pid); };
   const more = async () => {
     setBusy(true);
-    try { const r = await askAi<{ concepts: any[] }>('concepts', { id }); r.concepts.forEach((c) => create('concept', { ...c, ideaId: id, state: 'proposed', sample: i.sample })); if (i.status === 'New') set({ status: 'Exploring' }); } catch (e) { toast((e as Error).message); }
+    try { const r = await askAi<{ concepts: any[] }>('concepts', { id }); r.concepts.forEach((c) => create('concept', { ...c, ideaId: id, state: 'proposed', sample: i.sample })); if (i.status === 'New') set({ status: 'Exploring' }); } catch (e) { fail(e); }
     setBusy(false);
   };
   const useWords = async () => { const said: string[] = []; for (const f of i.fileIds) { const x = await get(`/api/files/${f}`).catch(() => null); if (x?.transcript?.result?.text) said.push(x.transcript.result.text); } if (said.length) { set({ note: [i.note, ...said].filter(Boolean).join('\n') }); toast('Added to the note'); } else toast('Not written out yet. Give it a few seconds.'); };
@@ -83,10 +84,10 @@ export function IdeaSheet({ id, onClose }: { id: string; onClose: () => void }) 
       <div className="actions"><Recorder onDone={(f) => set({ fileIds: [...i.fileIds, f.id] })} />{i.fileIds.length > 0 && <button className="btn" onClick={useWords}>Write my voice note into the notes</button>}{(i.fileIds.length > 0 || i.note.length > 80) && <SplitIdeas fileIds={i.fileIds} text={i.fileIds.length ? '' : i.note} />}</div>
       <Choice label="Pillar" value={i.pillar} options={[...PILLARS]} onChange={(pillar) => set({ pillar: pillar as Idea['pillar'] })} />
       <Choice label="Status" value={i.status} options={IDEA_STATUS.filter((s) => s !== 'Project' || i.projectId) as string[]} onChange={(status) => set({ status: status as Idea['status'] })} />
-      <div className="pair"><Field label="Mood" value={i.mood} onChange={(mood) => set({ mood })} /><Field label="Board" value={i.board} onChange={(board) => set({ board })} list={uniq(ideas.map((x) => x.board))} /></div>
-      <div className="pair"><Field label="Series" value={i.series} onChange={(series) => set({ series })} list={uniq(ideas.map((x) => x.series))} /><Field label="Campaign" value={i.campaign} onChange={(campaign) => set({ campaign })} list={uniq(ideas.map((x) => x.campaign))} /></div>
-      <section><div className="section-head"><h2>Ways to make it</h2><button className="btn" onClick={more} disabled={busy || !(i.title || i.note || i.fileIds.length)}>{busy ? 'Thinking…' : concepts.length ? 'Show me others' : 'Suggest concepts'}</button></div>
-        {concepts.length ? <ul className="concepts">{concepts.sort((a, b) => b.updatedAt - a.updatedAt).map((c) => <ConceptCard key={c.id} c={c} onUse={() => go(c)} />)}</ul> : <p className="hint">Get four different takes on this idea, each with an opening, shots and a plan. Keep, change or reject any of them.</p>}
+      <Pair><Field label="Mood" value={i.mood} onChange={(mood) => set({ mood })} /><Field label="Board" value={i.board} onChange={(board) => set({ board })} list={uniq(ideas.map((x) => x.board))} /></Pair>
+      <Pair><Field label="Series" value={i.series} onChange={(series) => set({ series })} list={uniq(ideas.map((x) => x.series))} /><Field label="Campaign" value={i.campaign} onChange={(campaign) => set({ campaign })} list={uniq(ideas.map((x) => x.campaign))} /></Pair>
+      <section><SectionHead title="Ways to make it"><button className="btn" onClick={more} disabled={busy || !(i.title || i.note || i.fileIds.length)}>{busy ? 'Thinking…' : concepts.length ? 'Show me others' : 'Suggest concepts'}</button></SectionHead>
+        {concepts.length ? <ul className="concepts">{concepts.sort((a, b) => b.updatedAt - a.updatedAt).map((c) => <ConceptCard key={c.id} c={c} onUse={() => go(c)} />)}</ul> : <Hint>Get four different takes on this idea, each with an opening, shots and a plan. Keep, change or reject any of them.</Hint>}
       </section>
     </Sheet>
   );

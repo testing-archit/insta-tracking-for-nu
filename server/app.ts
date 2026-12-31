@@ -6,7 +6,7 @@ import { hiddenKinds, type Me } from '../shared/access.ts';
 import { retime, toCsv, toEdl, toSrt, toVtt } from '../shared/edit.ts';
 import { setLimits, usage } from './ai/provider.ts';
 import { tasks, voice } from './ai/tasks.ts';
-import { DATA, DIST, MAX_STORAGE, plain, Problem, PUBLIC_URL, SECURE } from './config.ts';
+import { DATA, MAX_STORAGE, plain, Problem, PUBLIC_URL, ROOT, SECURE } from './config.ts';
 import { all, allItems, db, delSetting, getItem, keepVersion, one, run, sync, tx } from './db.ts';
 import * as areas from './areas/index.ts';
 import { changed, watch } from './areas/safety-log.ts';
@@ -16,9 +16,10 @@ import * as ig from './instagram.ts';
 import * as social from './social.ts';
 import * as more from './more.ts';
 import { faceIcon } from './media.ts';
-import { enqueue, forSubject, getJob, latest, once } from './jobs.ts';
+import { forSubject, getJob, latest, once } from './jobs.ts';
 import * as people from './people.ts';
 import * as pub from './publish.ts';
+import { freshen, page, POLICY } from './pages.ts';
 import type { Route } from './route.ts';
 import { autoTranscribe, posts } from './work.ts';
 
@@ -34,7 +35,7 @@ const review = (id: string) => {
 const FACE = path.join(DATA, 'ig', 'profile.jpg');
 /** Made once for each size, and again when the photo changes. Without a photo, the drawn icon. */
 async function icon(size: number) {
-  const drawn = path.join(DIST, size === 64 ? 'favicon-32.png' : `icon-${size}.png`);
+  const drawn = path.join(ROOT, 'public', size === 64 ? 'favicon-32.png' : `icon-${size}.png`);
   if (!fs.existsSync(FACE)) return drawn;
   const out = path.join(DATA, 'ig', `icon-${size}.png`);
   if (!fs.existsSync(out) || fs.statSync(out).mtimeMs < fs.statSync(FACE).mtimeMs) try { await faceIcon(FACE, size, out); } catch (e) { console.error('Icon:', plain(e)); return drawn; }
@@ -191,16 +192,6 @@ async function readJson(req: IncomingMessage) {
   try { const v = JSON.parse(Buffer.concat(parts).toString('utf8')); if (v && typeof v === 'object') return v; } catch { /* below */ }
   throw new Problem(400, 'Bad request');
 }
-const TYPES: Record<string, string> = { '.html': 'text/html; charset=utf-8', '.js': 'text/javascript', '.css': 'text/css', '.png': 'image/png', '.svg': 'image/svg+xml', '.woff2': 'font/woff2', '.woff': 'font/woff', '.webmanifest': 'application/manifest+json' };
-function page(res: ServerResponse, route: string) {
-  let file = path.join(DIST, path.normalize(route));
-  if (!file.startsWith(DIST + path.sep) || !fs.existsSync(file) || !fs.statSync(file).isFile()) {
-    if (path.extname(route)) throw new Problem(404, 'Not found');
-    file = path.join(DIST, 'index.html');
-  }
-  res.writeHead(200, { 'Content-Type': TYPES[path.extname(file)] ?? 'application/octet-stream', 'Cache-Control': route.startsWith('/assets/') ? 'public, max-age=31536000, immutable' : 'no-cache' });
-  fs.createReadStream(file).pipe(res);
-}
 const send = (res: ServerResponse, code: number, body: unknown) => { res.writeHead(code, { 'Content-Type': 'application/json', 'Cache-Control': 'no-store' }); res.end(JSON.stringify(body ?? null)); };
 
 export const server = http.createServer(async (req, res) => {
@@ -208,13 +199,13 @@ export const server = http.createServer(async (req, res) => {
   res.setHeader('X-Robots-Tag', 'noindex');
   res.setHeader('Referrer-Policy', 'no-referrer');
   res.setHeader('Permissions-Policy', 'microphone=(self), camera=(), geolocation=()');
-  res.setHeader('Content-Security-Policy', "default-src 'self'; img-src 'self' data: blob:; media-src 'self' blob:; style-src 'self' 'unsafe-inline'; frame-ancestors 'none'; base-uri 'none'; form-action 'self'");
+  res.setHeader('Content-Security-Policy', POLICY);
   if (SECURE) res.setHeader('Strict-Transport-Security', 'max-age=31536000');
   try {
     const url = new URL(req.url ?? '/', 'http://x'), route = decodeURIComponent(url.pathname), method = req.method === 'HEAD' ? 'GET' : req.method ?? 'GET';
     const m = /^\/m\/([\w-]+)\/([\w.]+)\/(\d+)\/([\w-]+)\.\w+$/.exec(route);
     if (m && method === 'GET') return files.servePublic(req, res, m[1], m[2], m[3], m[4]);
-    if (!route.startsWith('/api/')) return page(res, route);
+    if (!route.startsWith('/api/')) return await page(req, res, route);
     if (route === '/api/instagram/webhook' && method === 'POST') return await notified(req, res);
     const hit = routes.find((r) => r[0] === method && r[1].test(route));
     if (!hit) throw new Problem(404, 'Not found');
@@ -228,6 +219,7 @@ export const server = http.createServer(async (req, res) => {
     const body = method === 'POST' ? await readJson(req) : null, done = watch(me, method, route, body);
     const out = await hit[2]({ req, res, q: url.searchParams, p, me: me!, body });
     done();
+    if (method !== 'GET') await freshen(server).catch((e) => console.error('Public pages:', plain(e)));
     if (!res.headersSent) send(res, 200, out);
   } catch (e) {
     if (!(e instanceof Problem) && !(e instanceof URIError)) console.error(plain(e), e instanceof Error ? e.stack?.split('\n')[1] : '');

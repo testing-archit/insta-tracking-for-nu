@@ -1,6 +1,6 @@
-import { createContext, useContext, useEffect, useState, type ReactNode } from 'react';
+import { createContext, startTransition, Suspense, useContext, useEffect, useState, type ComponentType, type ReactNode } from 'react';
 import { blank } from '../shared/constants';
-import { clearSamples, create, getItem, getPrefs, isEmpty, loadSamples, remove, signedInAs, sync, useAll, useMe, usePrefs, useRefused, useStatus, useSynced, useUnsent, type Item } from './store';
+import { clearSamples, create, getItem, getPrefs, isEmpty, loadSamples, remove, signedInAs, useAll, useMe, usePrefs, useRefused, useStatus, useSynced, useUnsent, type Item } from './store';
 import { useSound } from './audio';
 import { Icon, type IconName } from './icons';
 import { Account } from './instagram';
@@ -8,21 +8,13 @@ import { useGet } from './api';
 import { can, type Access, type Me } from '../shared/access';
 import { n0 } from './charts';
 import { Sheet, Toasts } from './ui';
-import { Agents } from './screens/Agents';
-import { Home } from './screens/Home';
-import { Content, IdeaSheet } from './screens/Content';
-import { Music, SongSheet } from './screens/Music';
-import { CalendarPages } from './screens/Calendar';
-import { Brands, DealSheet, InvoiceSheet } from './screens/Brands';
-import { Insights, ExperimentSheet } from './screens/Insights';
-import { Instagram } from './screens/Instagram';
+import { Agents, Brands, CalendarPages, Content, DealSheet, ExperimentSheet, Home, IdeaSheet, Insights, Instagram, InvoiceSheet, loadRest, Music, Part, Profile, SongSheet, Team } from './sections';
 import { useOverview } from './screens/Pulse';
-import { Profile } from './screens/Profile';
 import { SignIn } from './screens/SignIn';
-import { Team } from './screens/Team';
 import { Unfinished } from './areas/safety-uploads';
 import { Everywhere, SearchButton, SideTools } from './areas/everyday';
 import { Wins } from './areas/celebrate';
+import { count } from './parts';
 
 const SHEETS = { idea: IdeaSheet, song: SongSheet, deal: DealSheet, invoice: InvoiceSheet, experiment: ExperimentSheet };
 type SheetKind = keyof typeof SHEETS;
@@ -31,7 +23,7 @@ interface AppCtx { edit: (kind: Openable | 'page', id: string) => void; make: <K
 const Ctx = createContext<AppCtx>(null!);
 export const useApp = () => useContext(Ctx);
 
-const TABS: { path: IconName; name: string; Screen: (p: { route: string[] }) => ReactNode; need?: Access | 'admin' }[] = [
+const TABS: { path: IconName; name: string; Screen: ComponentType<{ route: string[] }>; need?: Access | 'admin' }[] = [
   { path: 'home', name: 'Home', Screen: Home },
   { path: 'content', name: 'Content', Screen: Content },
   { path: 'calendar', name: 'Calendar', Screen: CalendarPages },
@@ -78,15 +70,18 @@ export function App() {
   useEffect(() => {
     fetch('/api/me').then((r) => r.json()).then((m: { me: Me | null; photo: boolean }) => { const invited = /^#invite=/.test(location.hash); setPhoto(m.photo); setAuth(m.me && !invited ? 'in' : 'out'); if (m.me && !invited) void signedInAs(m.me); }).catch(() => setAuth(localStorage.getItem('avni-data') ? 'in' : 'out'));
   }, []);
+  // A move keeps the old screen up until the new one is ready, then starts at the top.
+  useEffect(() => { scrollTo(0, 0); }, [route]);
+  useEffect(() => { if (auth !== 'in') return; const id = setTimeout(() => void loadRest(), 1500); return () => clearTimeout(id); }, [auth]);
   useEffect(() => { if (status === 'signedout') setAuth('out'); }, [status]);
   useEffect(() => { if (synced && can(me, 'admin') && !getPrefs().samples && isEmpty()) void loadSamples(); }, [synced, me]);
-  useEffect(() => { const f = () => { setRoute(readRoute()); setOpen(null); scrollTo(0, 0); }; addEventListener('hashchange', f); return () => removeEventListener('hashchange', f); }, []);
+  useEffect(() => { const f = () => startTransition(() => { setRoute(readRoute()); setOpen(null); }); addEventListener('hashchange', f); return () => removeEventListener('hashchange', f); }, []);
 
   if (auth === 'loading') return null;
   if (auth === 'out') return <><SignIn photo={photo} onIn={(who) => { setAuth('in'); setRoute(readRoute()); void signedInAs(who); }} /><Toasts /></>;
   const close = () => { if (open) { const it = getItem(open.kind, open.id); if (it && isBlank(it, open.kind)) remove(open.id); } setOpen(null); };
   const go = (path: string) => { location.hash = `#/${path}`; };
-  const edit: AppCtx['edit'] = (kind, id) => (kind === 'page' ? go(id) : kind === 'project' ? go(`content/project/${id}`) : setOpen({ kind, id }));
+  const edit: AppCtx['edit'] = (kind, id) => (kind === 'page' ? go(id) : kind === 'project' ? go(`content/project/${id}`) : startTransition(() => setOpen({ kind, id })));
   const app: AppCtx = { edit, go, make: (kind, fields) => edit(kind, create(kind, fields as any)) };
   const { Screen, path } = TABS[tab], Open = open && SHEETS[open.kind];
   return (
@@ -94,15 +89,15 @@ export function App() {
       <div className="app">
         <Nav at={tab} />
         <main>
-          {status === 'offline' && <p className="offline" role="status">{unsent ? `No connection. ${unsent} ${unsent === 1 ? 'change is' : 'changes are'} saved here and will sync later.` : 'No connection. You can keep working.'}</p>}
+          {status === 'offline' && <p className="offline" role="status">{unsent ? `No connection. ${count(unsent, 'change is', 'changes are')} saved here and will sync later.` : 'No connection. You can keep working.'}</p>}
           {refused.length > 0 && <p className="offline" role="alert">Something you just changed is only on this device: the server could not save it. Shorten very long text, then change it again.</p>}
           <Unfinished />
           {path !== 'instagram' && <SampleBar home={path === 'home'} />}
-          <Screen key={route.slice(0, 3).join('/')} route={route} />
+          <Suspense fallback={null}><Part key={route.slice(0, 3).join('/')}><Screen route={route} /></Part></Suspense>
         </main>
       </div>
       <Everywhere />
-      {Open && <Open key={open.id} id={open.id} onClose={close} />}
+      <Suspense fallback={null}>{Open && <Part key={open.id}><Open id={open.id} onClose={close} /></Part>}</Suspense>
       <Wins /><Toasts />
     </Ctx.Provider>
   );
