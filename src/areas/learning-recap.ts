@@ -16,7 +16,7 @@ export async function drawCard(x: CanvasRenderingContext2D, card: Card, r: Look,
   const pics = card === 'Top posts' ? await Promise.all(r.best.slice(0, 5).map((p) => (p.igMediaId ? picture(`/api/instagram/thumb/${p.igMediaId}`).catch(() => null) : null))) : [];
   if (!on()) return;
   const say = (t: string, at: number, y: number, size: number, weight = 500, color = '#fff') => { x.font = `${weight} ${size}px ${FONT}`; x.fillStyle = color; x.fillText(t, at, y); };
-  x.globalAlpha = 1; x.fillStyle = '#32142c'; x.fillRect(0, 0, W, 1920); x.textBaseline = 'top'; x.textAlign = 'left';
+  x.globalAlpha = 1; x.fillStyle = '#25132a'; x.fillRect(0, 0, W, 1920); x.textBaseline = 'top'; x.textAlign = 'left';
   say(title, L, 150, 44, 600, '#ffbe4d');
   const head = { 'Top posts': 'What people watched most', 'Month by month': 'Views, month by month', Followers: 'New people along the way', Songs: 'What I sang', Numbers: '' }[card];
   x.fillStyle = '#fff'; const t = fit(x, head, { max: 104, min: 64, width: wide, height: 240, weight: 700, line: 1.06 }); let y = 216; for (const l of t.lines) { x.fillText(l, L, y); y += t.lh; } y += 60;
