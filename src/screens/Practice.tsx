@@ -2,12 +2,13 @@ import { useEffect, useRef, type ReactNode } from 'react';
 import { Head } from '../App';
 import { centsOf, listen, PITCHES, setSound, startTanpura, stopListening, stopTanpura, SWARAS, trail, useSound } from '../audio';
 import { addDays, savePrefs, today, useAll, usePrefs } from '../store';
+import { ink, useDark } from '../areas/everyday-look';
 import { Choice, Select } from '../ui';
 
 function Trail() {
-  const ref = useRef<HTMLCanvasElement>(null);
+  const ref = useRef<HTMLCanvasElement>(null), dark = useDark();
   useEffect(() => {
-    const cv = ref.current!, g = cv.getContext('2d')!;
+    const cv = ref.current!, g = cv.getContext('2d')!, [name, rule, voice] = ['ink', 'well', 'c1'].map(ink);
     let raf = 0;
     const draw = () => {
       raf = requestAnimationFrame(draw);
@@ -16,14 +17,14 @@ function Trail() {
       g.setTransform(dpr, 0, 0, dpr, 0, 0); g.clearRect(0, 0, w, h);
       const y = (c: number) => h - 16 - (c / 1200) * (h - 32);
       g.font = '600 13px "Host Grotesk Variable"'; g.textBaseline = 'middle';
-      for (const s of [...SWARAS.filter((x) => Number.isInteger(x.key)), { name: 'Sa', ratio: 2 }]) { const at = y(centsOf(s.ratio)); g.fillStyle = '#10262b'; g.fillText(s.name, 4, at + 1); g.fillStyle = '#dfe8e8'; g.fillRect(34, at, w - 34, 1); }
-      g.strokeStyle = '#009688'; g.lineWidth = 4; g.lineJoin = g.lineCap = 'round'; g.beginPath();
+      for (const s of [...SWARAS.filter((x) => Number.isInteger(x.key)), { name: 'Sa', ratio: 2 }]) { const at = y(centsOf(s.ratio)); g.fillStyle = name; g.fillText(s.name, 4, at + 1); g.fillStyle = rule; g.fillRect(34, at, w - 34, 1); }
+      g.strokeStyle = voice; g.lineWidth = 4; g.lineJoin = g.lineCap = 'round'; g.beginPath();
       let prev: number | null = null;
       trail.forEach((c, i) => { const x = 38 + (i / 239) * (w - 46); if (c === null) { prev = null; return; } if (prev === null || Math.abs(c - prev) > 350) g.moveTo(x, y(c)); else g.lineTo(x, y(c)); prev = c; });
       g.stroke();
     };
     draw(); return () => cancelAnimationFrame(raf);
-  }, []);
+  }, [dark]);
   return <canvas ref={ref} className="trail" aria-hidden="true" />;
 }
 export function Practice({ tabs }: { tabs: ReactNode }) {

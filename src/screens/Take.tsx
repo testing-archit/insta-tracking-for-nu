@@ -5,21 +5,24 @@ import { useApp } from '../App';
 import { TakeCheck } from './Voice';
 import { askAi, post, useGet, type FileRow } from '../api';
 import { flush, getItem, newId, save, useAll, useItem, type Take } from '../store';
+import { ink, useDark } from '../areas/everyday-look';
+import { useTrackControls } from '../areas/everyday-media';
+import { ShareFile } from '../areas/everyday-share';
 import { Field, deleteFile, Select, src, Switch, Title, toast } from '../ui';
 
 function Wave({ f, cuts, marks, cues, time, onSeek }: { f: FileRow; cuts: Cut[]; marks: number[]; cues: Cue[]; time: number; onSeek: (t: number) => void }) {
-  const ref = useRef<HTMLCanvasElement>(null), d = f.info.duration || 1;
+  const ref = useRef<HTMLCanvasElement>(null), d = f.info.duration || 1, dark = useDark();
   useEffect(() => {
     const c = ref.current!, g = c.getContext('2d')!, draw = () => {
       const w = c.clientWidth, h = c.clientHeight, r = devicePixelRatio || 1, peaks = f.info.peaks ?? [];
       c.width = w * r; c.height = h * r; g.scale(r, r);
-      const off = (t: number) => cuts.some((x) => !x.keep && t >= x.start && t < x.end), n = Math.floor(w / 4);
-      for (let i = 0; i < n; i++) { const t = (i / n) * d, v = peaks.length ? Math.max(...peaks.slice(Math.floor((i / n) * peaks.length), Math.floor(((i + 1) / n) * peaks.length) + 1)) : 8, bar = Math.max(2, (v / 100) * (h - 26)); g.fillStyle = off(t) ? '#c6d3d3' : '#24404a'; g.fillRect(i * 4, (h - 12 - bar) / 2, 2.6, bar); }
-      g.fillStyle = '#3b6fe0'; for (const q of cues) g.fillRect((q.start / d) * w, h - 7, Math.max(2, ((q.end - q.start) / d) * w - 1), 4);
-      g.fillStyle = '#009688'; for (const m of marks) { g.beginPath(); g.arc((m / d) * w, 6, 5, 0, 7); g.fill(); }
+      const grey = ink('bar-grey'), bold = ink('mist-ink'), off = (t: number) => cuts.some((x) => !x.keep && t >= x.start && t < x.end), n = Math.floor(w / 4);
+      for (let i = 0; i < n; i++) { const t = (i / n) * d, v = peaks.length ? Math.max(...peaks.slice(Math.floor((i / n) * peaks.length), Math.floor(((i + 1) / n) * peaks.length) + 1)) : 8, bar = Math.max(2, (v / 100) * (h - 26)); g.fillStyle = off(t) ? grey : bold; g.fillRect(i * 4, (h - 12 - bar) / 2, 2.6, bar); }
+      g.fillStyle = ink('c4'); for (const q of cues) g.fillRect((q.start / d) * w, h - 7, Math.max(2, ((q.end - q.start) / d) * w - 1), 4);
+      g.fillStyle = ink('c1'); for (const m of marks) { g.beginPath(); g.arc((m / d) * w, 6, 5, 0, 7); g.fill(); }
     };
     draw(); const o = new ResizeObserver(draw); o.observe(c); return () => o.disconnect();
-  }, [f, cuts, marks.join(), cues]);
+  }, [f, cuts, marks.join(), cues, dark]);
   return <div className="wave"><canvas ref={ref} aria-hidden="true" /><i style={{ left: `${(time / d) * 100}%` }} /><input type="range" min={0} max={d} step={0.05} value={time} aria-label="Position" aria-valuetext={short(time)} onChange={(e) => onSeek(+e.target.value)} /></div>;
 }
 export function TakePage({ id }: { id: string }) {
@@ -30,6 +33,7 @@ export function TakePage({ id }: { id: string }) {
   const set = (p: Partial<Take>) => save('take', `take-${id}`, { fileId: id, ...(saved ? {} : { title: f?.name.replace(/\.\w+$/, '') ?? '' }), ...p });
   const cuts = t.cuts, heard = f?.transcript?.result;
   const seek = (x: number) => { if (media.current) media.current.currentTime = x; setTime(x); };
+  useTrackControls(media, t.title || f?.name.replace(/\.\w+$/, '') || 'Recording', f?.status === 'ready');
   useEffect(() => { const at = Number(location.hash.split('/')[4]); if (f && at) setTimeout(() => seek(at), 300); }, [!!f]);
   useEffect(() => {
     let raf = 0;
@@ -85,9 +89,9 @@ export function TakePage({ id }: { id: string }) {
         <div className="pair">{f.info.vcodec && <Select label="Shape" value={shape} onChange={setShape} options={[['as shot', 'As shot'], ['vertical', 'Vertical 9:16, cropped']]} />}{f.info.vcodec && t.cues.length > 0 && <Switch label="Burn in subtitles" on={burn} onChange={setBurn} />}</div>
         {burn && <div className="pair"><Select label="Subtitle look" value={look} onChange={setLook} options={['Plain', 'Boxed', 'Yellow', 'Dark on light', 'One word at a time'].map((x) => [x, x])} /><Select label="Where" value={place} onChange={setPlace} options={[['Bottom', 'Near the bottom'], ['Middle', 'Middle of the screen']]} /></div>}
         <button className="btn solid" disabled={busy === 'render' || renders.some((r) => ['queued', 'running'].includes(r.status))} onClick={() => run('render', async () => { await post(`/api/files/${id}/render`, { shape, subtitles: burn, look, place }); await jobs.reload(); })}>Make the finished {f.info.vcodec ? 'video' : 'audio'}</button>
-        <ul className="rows">{renders.map((r) => <li key={r.id} className="render">{r.status === 'done' ? <><strong>Finished {f.info.vcodec ? 'video' : 'audio'}</strong><div className="actions"><a className="btn small" href={`#/music/take/${r.result.fileId}`}>Watch</a><a className="btn small" href={`/api/files/${r.result.fileId}/original?download`}>Download</a>{t.projectId && <button className="btn small solid" onClick={() => attach(r.result.fileId, 'Finished video')}>Post this in its project</button>}</div></> : r.status === 'failed' ? <p className="error">Couldn’t finish it: {r.error}</p> : <><strong>Making it, {Math.round(r.progress * 100)}%</strong><progress value={r.progress} /></>}</li>)}</ul>
+        <ul className="rows">{renders.map((r) => <li key={r.id} className="render">{r.status === 'done' ? <><strong>Finished {f.info.vcodec ? 'video' : 'audio'}</strong><div className="actions"><a className="btn small" href={`#/music/take/${r.result.fileId}`}>Watch</a><a className="btn small" href={`/api/files/${r.result.fileId}/original?download`}>Download</a><ShareFile f={{ id: r.result.fileId, name: `${t.title || f.name.replace(/\.\w+$/, '')}.${f.info.vcodec ? 'mp4' : 'm4a'}` }} />{t.projectId && <button className="btn small solid" onClick={() => attach(r.result.fileId, 'Finished video')}>Post this in its project</button>}</div></> : r.status === 'failed' ? <p className="error">Couldn’t finish it: {r.error}</p> : <><strong>Making it, {Math.round(r.progress * 100)}%</strong><progress value={r.progress} /></>}</li>)}</ul>
         <h3>For your editing app</h3><p className="hint">The edit list opens in DaVinci Resolve and Premiere next to the original file.</p>
-        <div className="actions">{t.cues.length > 0 && <><a className="btn small" onClick={() => void flush()} href={`/api/files/${id}/export/srt`}>Subtitles (SRT)</a><a className="btn small" href={`/api/files/${id}/export/vtt`}>Subtitles (VTT)</a></>}{t.cues.length > 0 && cuts.length > 0 && <a className="btn small" href={`/api/files/${id}/export/cut.srt`}>Subtitles for the cut (SRT)</a>}{cuts.length > 0 && <a className="btn small" href={`/api/files/${id}/export/edl`}>Edit list (EDL)</a>}{(cuts.length > 0 || t.marks.length > 0) && <a className="btn small" href={`/api/files/${id}/export/csv`}>Cuts and notes (CSV)</a>}<a className="btn small" href={`/api/files/${id}/original?download`}>Original file</a></div>
+        <div className="actions">{t.cues.length > 0 && <><a className="btn small" onClick={() => void flush()} href={`/api/files/${id}/export/srt`}>Subtitles (SRT)</a><a className="btn small" href={`/api/files/${id}/export/vtt`}>Subtitles (VTT)</a></>}{t.cues.length > 0 && cuts.length > 0 && <a className="btn small" href={`/api/files/${id}/export/cut.srt`}>Subtitles for the cut (SRT)</a>}{cuts.length > 0 && <a className="btn small" href={`/api/files/${id}/export/edl`}>Edit list (EDL)</a>}{(cuts.length > 0 || t.marks.length > 0) && <a className="btn small" href={`/api/files/${id}/export/csv`}>Cuts and notes (CSV)</a>}<a className="btn small" href={`/api/files/${id}/original?download`}>Original file</a><ShareFile f={f} /></div>
       </section>
       </div></div>
       <p className="end">{asked ? <><span>Delete the recording for good? This can’t be undone. </span><button className="btn" onClick={async () => { if (await deleteFile(f)) { save('take', `take-${id}`, { deleted: true }); go('music/recordings'); } }}>Yes, delete it</button> <button className="btn quiet" onClick={() => setAsked(false)}>Keep it</button></> : <button className="btn quiet" onClick={() => setAsked(true)}>Delete recording</button>}</p>

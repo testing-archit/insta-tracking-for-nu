@@ -1,4 +1,6 @@
 // Comment sorting, regulars, first words of reels, phone reminders, winners and the calendar link.
+import { awayOn, morningEnd, quietAt } from '../shared/areas/everyday.ts';
+import { badgeFor } from './areas/everyday.ts';
 import crypto from 'node:crypto';
 import fs from 'node:fs';
 import path from 'node:path';
@@ -104,10 +106,11 @@ export function addDevice(b: any, userId: string) {
   return devices();
 }
 export function dropDevice(id: string) { for (const d of all('SELECT endpoint FROM push_devices')) if (hash(d.endpoint) === id) run('DELETE FROM push_devices WHERE endpoint = ?', d.endpoint); return devices(); }
-export async function push(title: string, body: string, url = '/#/home') {
+/** Sent to every device, or only to one person’s. */
+export async function push(title: string, body: string, url = '/#/home', userId = '') {
   const { publicKey, privateKey } = vapid(); let sent = 0, why = '';
-  for (const d of all('SELECT * FROM push_devices')) try {
-    await webpush.sendNotification({ endpoint: d.endpoint, keys: JSON.parse(d.keys) }, JSON.stringify({ title, body, url }), { TTL: 6 * 3600, timeout: 15_000, vapidDetails: { subject: PUBLIC_URL.startsWith('https://') ? PUBLIC_URL : 'mailto:studio@example.com', publicKey, privateKey } });
+  for (const d of userId ? all('SELECT * FROM push_devices WHERE user_id = ?', userId) : all('SELECT * FROM push_devices')) try {
+    await webpush.sendNotification({ endpoint: d.endpoint, keys: JSON.parse(d.keys) }, JSON.stringify({ title, body, url, badge: badgeFor(d.user_id) }), { TTL: 6 * 3600, timeout: 15_000, vapidDetails: { subject: PUBLIC_URL.startsWith('https://') ? PUBLIC_URL : 'mailto:studio@example.com', publicKey, privateKey } });
     sent++;
   } catch (e: any) { if ([404, 410].includes(e.statusCode)) run('DELETE FROM push_devices WHERE endpoint = ?', d.endpoint); else why = plain(e); }
   return { sent, why };
@@ -121,7 +124,8 @@ export const WANTS = { morning: true, posts: true, winners: true, inbox: false, 
 export async function remind(now = Date.now()) {
   if (!one('SELECT 1 FROM push_devices')) return;
   const want = getItem('prefs', 'prefs')?.remind ?? WANTS, day = dayIn(now), [h, m] = new Date(now).toLocaleTimeString('en-GB', { timeZone: TZ, hour: '2-digit', minute: '2-digit' }).split(':').map(Number), mins = h * 60 + m, today = events().filter((e) => e.date === day && e.type !== 'posted');
-  if (want.morning && h >= want.hour && h < want.hour + 3) {
+  const rest = getItem('prefs', 'prefs'); if (quietAt(rest?.quiet, h) || awayOn(rest?.away, day)) return; // approved posts still go out
+  if (want.morning && h >= want.hour && h < morningEnd(rest?.quiet, want.hour)) {
     const todo = allItems('todo').filter((t) => !t.done && t.date === day).length, special = KEY_DATES.find((k) => k.date === day);
     if (today.length || todo || special) if (once1(`morning-${day}`)) await push(today.length ? `${today.length} ${today.length === 1 ? 'thing' : 'things'} today` : special ? `Today is ${special.name}` : 'On your list today', [...today.slice(0, 4).map((e) => `${e.title}: ${e.note.toLowerCase()}`), todo ? `${todo} on your list` : ''].filter(Boolean).join('\n') || 'Open the studio to plan something for it.', '/#/home');
   }

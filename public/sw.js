@@ -1,5 +1,5 @@
 // Keeps the app opening without a connection. Data has its own offline copy in the app.
-const CACHE = 'avni-10';
+const CACHE = 'avni-11';
 // Save the whole app on the first visit: the page, then every file its code and styles mention.
 const save = async () => {
   const cache = await caches.open(CACHE), done = new Set(), found = (text) => text.match(/assets\/[\w-]+\.(?:js|css|woff2)/g) ?? [];
@@ -32,5 +32,5 @@ self.addEventListener('fetch', (e) => {
     e.respondWith(caches.match(e.request).then((hit) => hit || fetch(e.request).then((r) => keep(e.request, r))));
   }
 });
-self.addEventListener('push', (e) => { const d = e.data ? e.data.json() : {}; e.waitUntil(self.registration.showNotification(d.title || 'Avni’s Studio', { body: d.body || '', icon: '/api/icon/192.png', data: { url: d.url || '/' } })); });
+self.addEventListener('push', (e) => { const d = e.data ? e.data.json() : {}; if (typeof d.badge === 'number' && self.navigator.setAppBadge) e.waitUntil((d.badge ? self.navigator.setAppBadge(d.badge) : self.navigator.clearAppBadge()).catch(() => {})); e.waitUntil(self.registration.showNotification(d.title || 'Avni’s Studio', { body: d.body || '', icon: '/api/icon/192.png', data: { url: d.url || '/' } })); });
 self.addEventListener('notificationclick', (e) => { e.notification.close(); const url = new URL(e.notification.data.url, location.origin).href; e.waitUntil(clients.matchAll({ type: 'window', includeUncontrolled: true }).then((ws) => (ws[0] ? ws[0].navigate(url).then((w) => (w || ws[0]).focus()) : clients.openWindow(url)))); });

@@ -20,6 +20,7 @@ import { useOverview } from './screens/Pulse';
 import { Profile } from './screens/Profile';
 import { SignIn } from './screens/SignIn';
 import { Team } from './screens/Team';
+import { Everywhere, SearchButton, SideTools } from './areas/everyday';
 
 const SHEETS = { idea: IdeaSheet, song: SongSheet, deal: DealSheet, invoice: InvoiceSheet, experiment: ExperimentSheet };
 type SheetKind = keyof typeof SHEETS;
@@ -52,14 +53,14 @@ function Nav({ at }: { at: number }) {
   const p = ig?.connected ? ig.profile : null, who = <a className="who" href="#/home">{p?.picture && <img src="/api/instagram/picture" alt="" />}<span><b>Avni’s Studio</b>{p && p.followers !== null && <small>{n0(p.followers)} followers</small>}</span></a>;
   return (
     <>
-      <div className="sidebar">{who}<nav aria-label="Sections">{mine.map(([t, i]) => link(t, i))}</nav><div className="foot">{(!p || ig?.problem) && can(me, 'admin') && <Account />}{me && <a className="signed" href="#/profile/account"><i aria-hidden="true">{initials(me.name)}</i><span>{me.name}<small>{me.role === 'admin' ? 'Admin' : 'Team member'}</small></span></a>}</div></div>
+      <div className="sidebar">{who}<SideTools /><nav aria-label="Sections">{mine.map(([t, i]) => link(t, i))}</nav><div className="foot">{(!p || ig?.problem) && can(me, 'admin') && <Account />}{me && <a className="signed" href="#/profile/account"><i aria-hidden="true">{initials(me.name)}</i><span>{me.name}<small>{me.role === 'admin' ? 'Admin' : 'Team member'}</small></span></a>}</div></div>
       <nav className="tabbar" aria-label="Sections">{mine.slice(0, ON_PHONE).map(([t, i]) => link(t, i))}<button aria-current={at >= ON_PHONE ? 'page' : undefined} onClick={() => setMore(true)}><Icon name="more" /><span>{at >= ON_PHONE ? TABS[at].name : 'More'}</span></button></nav>
       {more && <Sheet label="More" onClose={() => setMore(false)}><nav className="more" aria-label="More sections">{mine.slice(ON_PHONE).map(([t, i]) => link(t, i))}</nav>{can(me, 'admin') && <Account />}</Sheet>}
     </>
   );
 }
 export function Head({ title, children, action }: { title?: string; children?: ReactNode; action?: ReactNode }) {
-  return <header className="head"><div><h1>{title ?? TABS[tabOf(readRoute())].name}</h1>{children && <p>{children}</p>}</div>{action}</header>;
+  return <header className="head"><div><h1>{title ?? TABS[tabOf(readRoute())].name}</h1>{children && <p>{children}</p>}</div><div className="ev-acts">{action}<SearchButton /></div></header>;
 }
 function SampleBar({ home }: { home: boolean }) {
   const prefs = usePrefs(), projects = useAll('project'), ideas = useAll('idea'), any = [...projects, ...ideas].some((x) => x.sample);
@@ -97,6 +98,7 @@ export function App() {
           <Screen key={route.slice(0, 3).join('/')} route={route} />
         </main>
       </div>
+      <Everywhere />
       {Open && <Open key={open.id} id={open.id} onClose={close} />}
       <Toasts />
     </Ctx.Provider>
