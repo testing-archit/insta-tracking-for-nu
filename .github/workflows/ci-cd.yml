@@ -1,5 +1,5 @@
 # Every push and pull request is tested. A push to main that passes is also published and goes live:
-# the image is pushed to GitHub's registry, Watchtower on the server pulls it within a minute, and the last job
+# the image, built while the tests run, is named latest, Watchtower on the server pulls it within a minute, and the last job
 # waits until the live site reports this commit. GitHub holds no key to the server.
 name: CI/CD
 on:
@@ -13,7 +13,7 @@ permissions:
 
 concurrency:
   group: ci-cd-${{ github.ref }}
-  cancel-in-progress: ${{ github.event_name == 'pull_request' }} # never stop halfway through a release
+  cancel-in-progress: ${{ github.ref != 'refs/heads/main' }} # never stop halfway through a release
 
 env:
   IMAGE: ghcr.io/${{ github.repository }}
@@ -22,16 +22,13 @@ env:
 
 jobs:
   test:
-    name: Types, build and server tests
+    name: Types and server tests
     runs-on: ubuntu-latest
     timeout-minutes: 10
     steps:
       - uses: actions/checkout@v7
-      - uses: actions/setup-node@v7
-        with: { node-version: 24, cache: npm }
-      - run: bash .github/install-ffmpeg.sh
-      - run: npm ci --no-audit --no-fund
-      - run: npm run build
+      - uses: ./.github/actions/ready
+      - run: npx tsc --noEmit
       - run: npm test
 
   browser:
@@ -41,19 +38,15 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        share: [1/4, 2/4, 3/4, 4/4]
+        share: [1/6, 2/6, 3/6, 4/6, 5/6, 6/6]
     steps:
       - uses: actions/checkout@v7
-      - uses: actions/setup-node@v7
-        with: { node-version: 24, cache: npm }
-      - run: bash .github/install-ffmpeg.sh
-      - run: npm ci --no-audit --no-fund
-      - run: npm run build
+      - uses: ./.github/actions/ready
       - run: npm run test:ui -- ${{ matrix.share }}
 
+  # Built while the tests run, so it's ready the moment they pass. Until then it only has this commit's name, which the server doesn't follow.
   image:
     name: Image
-    needs: [test, browser]
     runs-on: ubuntu-latest
     timeout-minutes: 15
     permissions:
@@ -68,26 +61,35 @@ jobs:
           context: .
           load: true
           build-args: BUILD=${{ github.sha }}
-          tags: |
-            ${{ env.IMAGE }}:latest
-            ${{ env.IMAGE }}:${{ github.sha }}
+          tags: ${{ env.IMAGE }}:${{ github.sha }}
           cache-from: type=gha
           cache-to: type=gha,mode=max
       - name: Try the image
         run: bash deploy/smoke.sh "$IMAGE:$GITHUB_SHA" "$GITHUB_SHA"
       - uses: docker/login-action@v4
         if: github.ref == 'refs/heads/main'
-        with:
-          registry: ghcr.io
-          username: ${{ github.actor }}
-          password: ${{ secrets.GITHUB_TOKEN }}
-      - name: Publish the image that was just tried
+        with: { registry: ghcr.io, username: "${{ github.actor }}", password: "${{ secrets.GITHUB_TOKEN }}" }
+      - name: Upload the image that was just tried
         if: github.ref == 'refs/heads/main'
-        run: docker push "$IMAGE:$GITHUB_SHA" && docker push "$IMAGE:latest"
+        run: docker push -q "$IMAGE:$GITHUB_SHA"
+
+  release:
+    name: Release
+    needs: [test, browser, image]
+    if: github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions:
+      packages: write
+    steps:
+      - uses: docker/login-action@v4
+        with: { registry: ghcr.io, username: "${{ github.actor }}", password: "${{ secrets.GITHUB_TOKEN }}" }
+      - name: Give it the name the server follows
+        run: docker buildx imagetools create -t "$IMAGE:latest" "$IMAGE:$GITHUB_SHA"
 
   live:
     name: Live site runs this commit
-    needs: image
+    needs: release
     if: github.ref == 'refs/heads/main'
     runs-on: ubuntu-latest
     timeout-minutes: 12
@@ -97,11 +99,11 @@ jobs:
     steps:
       - name: Wait for the server to switch over
         run: |
-          for i in $(seq 60); do
+          for i in $(seq 200); do
             build=$(curl -fsS --max-time 8 --resolve "${URL#https://}:443:$SERVER" "$URL/api/health" | jq -r .build) || build=unreachable
             echo "$i: live is ${build:-unknown}"
             [ "$build" = "$GITHUB_SHA" ] && exit 0
-            sleep 10
+            sleep 3
           done
           echo "::error::$URL did not switch to $GITHUB_SHA within 10 minutes"; exit 1
       - name: Private data is still private

@@ -1,0 +1,24 @@
+name: Ready to test
+description: Node, the libraries, ffmpeg and a built app, each from a cache when nothing it depends on has changed
+runs:
+  using: composite
+  steps:
+    - uses: actions/setup-node@v7
+      with: { node-version: 24, cache: npm }
+    - id: system
+      shell: bash
+      run: echo "at=$ImageOS-$ImageVersion" >> "$GITHUB_OUTPUT"
+    - uses: actions/cache@v6
+      with:
+        path: ~/ffmpeg-debs
+        key: ffmpeg-${{ steps.system.outputs.at }}
+    - uses: actions/cache@v6
+      with:
+        path: .next/cache
+        key: next-${{ hashFiles('package-lock.json') }}-${{ github.sha }}
+        restore-keys: next-${{ hashFiles('package-lock.json') }}-
+    - shell: bash
+      run: | # side by side: neither needs the other
+        bash .github/install-ffmpeg.sh > /tmp/ffmpeg.log 2>&1 & ff=$!
+        npm ci --no-audit --no-fund --prefer-offline && npx next build
+        wait $ff || { cat /tmp/ffmpeg.log; exit 1; }
