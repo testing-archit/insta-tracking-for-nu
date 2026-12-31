@@ -95,11 +95,11 @@ async function drag(from: string, to: string) {
 const tools = { p, ctx, dir, local, url, ok, shot, watch, open, field, press, settle, step, day, item, items, posts, wrote, fresh };
 const parts: Record<string, () => Promise<void>> = {
   async offline() {
-    const heads = [['home', /Good |Home/], ['content', 'Create'], ['calendar', 'Create'], ['music', 'Music'], ['agents', 'You'], ['brands', 'Brands'], ['insights', 'Instagram'], ['team', 'You'], ['profile', 'You']] as const;
+    const heads = [['home', /Good |Home/], ['content', 'Projects'], ['calendar', 'Calendar'], ['music', 'Songs'], ['agents', 'Agents'], ['brands', 'Deals'], ['insights', 'Results'], ['team', 'Team'], ['profile', 'Account']] as const;
     await p.evaluate(() => navigator.serviceWorker.ready); await p.waitForFunction(async () => { const c = (await caches.keys())[0]; return !!c && !!(await (await caches.open(c)).match('/')); });
     await p.reload(); await p.waitForSelector('main h1');
     await ctx.setOffline(true); await p.reload(); await p.waitForSelector('main h1'); ok('the studio opens with no connection', true);
-    for (const [at, name] of heads) { await open(at); const h = await p.locator('main h1').first().innerText({ timeout: 4000 }).catch(() => ''); ok(`${at} opens with no connection`, typeof name === 'string' ? h === name : name.test(h)); }
+    for (const [at, name] of heads) { await open(at); const h = await p.locator('main h1').first().innerText({ timeout: 4000 }).catch(() => ''); ok(`${at} opens with no connection (${h})`, typeof name === 'string' ? h === name : name.test(h)); }
     ok('nothing says it didn’t open', !(await p.getByText('This part didn’t open').count())); await ctx.setOffline(false);
     // One section's file can't be fetched: the rest of the app stays, and there is a way to try again.
     const cut = await browser.newContext({ ...phone, serviceWorkers: 'block', storageState: await ctx.storageState() }), c = await cut.newPage(); let stop = false, held = 0;

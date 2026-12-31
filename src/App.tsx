@@ -4,7 +4,8 @@ import { blank } from '../shared/constants';
 import { clearSamples, create, getItem, getPrefs, isEmpty, loadSamples, remove, signedInAs, useAll, useMe, usePrefs, useRefused, useStatus, useSynced, useUnsent, type Item } from './store';
 import { useSound } from './audio';
 import { Icon } from './icons';
-import { placeOf, placesFor, type Place } from './places';
+import { pageOf, placeOf, placesFor, type Place } from './places';
+import { SideNav } from './side';
 import { Account } from './instagram';
 import { useGet } from './api';
 import { can, type Access, type Me } from '../shared/access';
@@ -40,15 +41,15 @@ function Nav({ route }: { route: string[] }) {
   const p = ig?.connected ? ig.profile : null, who = <a className="who" href="#/home">{p?.picture && <img src="/api/instagram/picture" alt="" />}<span><b>Avni’s Studio</b>{p && p.followers !== null && <small>{n0(p.followers)} followers</small>}</span></a>;
   return (
     <>
-      <div className="sidebar">{who}<SideTools /><nav aria-label="Sections">{mine.map(link)}</nav><div className="foot">{(!p || ig?.problem) && can(me, 'admin') && <Account />}{me && <a className="signed" href="#/profile/account" aria-current={here === 'you' ? 'page' : undefined}><i aria-hidden="true">{initials(me.name)}</i><span>{me.name}<small>Settings and more</small></span></a>}</div></div>
+      <div className="sidebar">{who}<SideTools /><SideNav me={me} route={route} link={link} /><div className="day-photo"><img src={`/api/photo/today?${today()}`} alt="" onError={(e) => e.currentTarget.remove()} /></div><div className="foot">{(!p || ig?.problem) && can(me, 'admin') && <Account />}{me && <a className="signed" href="#/profile/account" aria-current={here === 'you' ? 'page' : undefined}><i aria-hidden="true">{initials(me.name)}</i><span>{me.name}<small>Settings and more</small></span></a>}</div></div>
       <nav className="tabbar" aria-label="Sections">{mine.map(link)}</nav>
     </>
   );
 }
 /** The top of a page. On a phone, Home also carries search and the way to her settings. */
 export function Head({ title, children, action }: { title?: string; children?: ReactNode; action?: ReactNode }) {
-  const me = useMe(), place = placeOf(readRoute());
-  return <header className="head"><div><h1>{title ?? place.name}</h1>{children && <p>{children}</p>}</div><div className="ev-acts">{action}{place.key === 'home' && <><SearchButton />{me && <a className="my-door" href="#/profile/account" aria-label="Your account and settings">{initials(me.name)}<img src={`/api/photo/today?${today()}`} alt="" onError={(e) => e.currentTarget.remove()} /></a>}</>}</div></header>;
+  const me = useMe(), route = readRoute(), place = placeOf(route), page = pageOf(route);
+  return <header className="head"><div>{/* A phone has the tabs to say which page this is; a computer says it here. */}<h1>{title ?? (page && page !== place.name ? <><span className="on-phone">{place.name}</span><span className="on-computer">{page}</span></> : place.name)}</h1>{children && <p>{children}</p>}</div><div className="ev-acts">{action}{place.key === 'home' && <><SearchButton />{me && <a className="my-door" href="#/profile/account" aria-label="Your account and settings">{initials(me.name)}<img src={`/api/photo/today?${today()}`} alt="" onError={(e) => e.currentTarget.remove()} /></a>}</>}</div></header>;
 }
 function SampleBar({ home }: { home: boolean }) {
   const prefs = usePrefs(), projects = useAll('project'), ideas = useAll('idea'), any = [...projects, ...ideas].some((x) => x.sample);

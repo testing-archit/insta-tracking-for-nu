@@ -271,3 +271,17 @@ main .project-top { background: var(--night); box-shadow: 0 0 0 100vmax var(--ni
 main > :has(~ .project) { position: relative; z-index: 1; } main:has(.project-top) > .samplebar { background: #572b4b; color: #dbc6cf; } main:has(.project-top) > .samplebar .btn { color: #fff; }
 .up-next > .section-head { padding: 10px 10px 0; } .up-next > .empty { padding: 4px 10px 14px; }
 .kit-pdf strong { display: block; overflow-wrap: anywhere; } .kit-pdf small { display: block; color: var(--soft); font-size: 14px; } .kit-pdf p { margin-bottom: 12px; }
+
+/* The one menu on a computer: every place with its pages, and her photo of the day in whatever height is left. A short screen opens only the place she is in. */
+.day-photo, .on-computer { display: none; }
+@media (min-width: 900px) {
+  .on-phone, main nav.tabs.in-section { display: none; } .on-computer { display: inline; } main .head:has(+ .in-section) { margin-bottom: 16px; padding-bottom: 18px; }
+  .sidebar { padding: 16px 12px 12px; } .sidebar nav { flex: 0 1 auto; min-height: 0; overflow-y: auto; scrollbar-width: thin; scrollbar-color: #ffffff30 transparent; } .place { margin-bottom: 5px; } .sidebar nav .place > a { min-height: 34px; margin-bottom: 0; color: #f1e3e9; font-weight: 560; }
+  .pages { display: grid; margin-left: 19px; padding-left: 9px; border-left: 1px solid #ffffff1f; } .sidebar nav .pages a, .pages button { display: flex; align-items: center; min-height: 26px; margin: 0; padding: 0 10px; font-size: 13.5px; font-weight: 450; border-radius: 7px; color: #cdb4bf; } .sidebar nav .pages a[aria-current] { font-weight: 600 !important; }
+  .pages button { border: 0; background: none; color: #ffbe4d; font-weight: 560; text-align: left; cursor: pointer; } .pages button:hover { background: #532948; } .group { display: grid; } .group small { padding: 8px 10px 2px; font-size: 12.5px; color: #b697a5; }
+  .place:has(.pages [aria-current]) > a[aria-current] { background: none; } .place.folded .pages { display: none; } .sidebar :focus-visible { outline-color: #ffbe4d; outline-offset: -2px; }
+  .sidebar .day-photo { display: block; flex: 1 1 0; min-height: 0; margin-top: 8px; container-type: size; } .day-photo img { display: none; width: 100%; height: 100%; max-height: 200px; object-fit: cover; object-position: 50% 30%; border-radius: 12px; } .sidebar .foot { margin-top: 0; padding-top: 10px; }
+}
+@container (min-height: 110px) { .day-photo img { display: block; } }
+@media (min-width: 900px) and (max-height: 899px) { .sidebar { padding-block: 12px 8px; } .sidebar .ev-side { margin-bottom: 8px; } .place { margin-bottom: 2px; } .sidebar nav .place > a { min-height: 30px; } .sidebar nav .pages a, .pages button { min-height: clamp(22px, 22px + (100vh - 785px) * .045, 26px); font-size: 13px; } }
+@media (min-width: 900px) and (max-height: 779px) { .place:not(.near, .open) .pages { display: none; } .sidebar nav .pages a, .pages button { min-height: 26px; } }

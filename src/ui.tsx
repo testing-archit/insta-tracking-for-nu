@@ -107,7 +107,7 @@ export function Tabs({ at, base }: { at: string; base: string }) {
   useEffect(() => { const f = () => setAll(false); addEventListener('hashchange', f); return () => removeEventListener('hashchange', f); }, []);
   if (!place) return null;
   const here = place.more.flatMap(([, xs]) => xs).find(([k]) => k === key), to = (k: string) => `#/${k.replace(/\/$/, '')}`, tab = ([k, n]: Page) => <a key={k} href={to(k)} aria-current={k === key ? 'page' : undefined}>{n}</a>;
-  return <><nav className="tabs" aria-label="In this section" ref={(n) => { const on = n?.querySelector<HTMLElement>('[aria-current]'); if (n && on) n.scrollLeft = on.offsetLeft - 60; }}>{here && tab(here)}{place.main.map(tab)}{place.more.length > 0 && <button type="button" aria-haspopup="dialog" onClick={() => setAll(true)}>More</button>}</nav>
+  return <><nav className="tabs in-section" aria-label="In this section" ref={(n) => { const on = n?.querySelector<HTMLElement>('[aria-current]'); if (n && on) n.scrollLeft = on.offsetLeft - 60; }}>{here && tab(here)}{place.main.map(tab)}{place.more.length > 0 && <button type="button" aria-haspopup="dialog" onClick={() => setAll(true)}>More</button>}</nav>
     {all && <Sheet label={`More in ${place.name}`} onClose={() => setAll(false)}><nav className="all-pages" aria-label="More pages">{place.more.map(([g, xs]) => <section key={g}><h3>{g}</h3><ul>{xs.map(([k, n, note]) => <li key={k}><a href={to(k)} aria-current={k === key ? 'page' : undefined} onClick={() => setAll(false)}><strong>{n}</strong><small>{note}</small></a></li>)}</ul></section>)}</nav></Sheet>}</>;
 }
 /** A small coloured label for where something stands. */

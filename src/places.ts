@@ -49,3 +49,7 @@ export const placesFor = (me: Me | null): Place[] => PLACES.map((p) => ({ ...p, 
 const SECTION: Record<string, string> = { home: 'home', content: 'create', calendar: 'create', music: 'music', instagram: 'instagram', insights: 'instagram', brands: 'brands', profile: 'you', agents: 'you', team: 'you' };
 /** Which place an address belongs to. */
 export const placeOf = ([a, b = '']: string[]) => PLACES.find((p) => p.key === (a === 'profile' && (b === 'kit' || b === 'links') ? 'brands' : SECTION[a]))!;
+/** The page an address opens, as the lists above write it. A short address opens the first page that starts with it. */
+export const pageKey = ([a, b]: string[]) => (b ? `${a}/${b}` : (pagesOf(placeOf([a])).find(([k]) => k.startsWith(`${a}/`)) ?? placeOf([a]).main[0])[0]);
+const pagesOf = (p: Place) => [...p.main, ...p.more.flatMap(([, xs]) => xs)];
+export const pageOf = (route: string[]) => pagesOf(placeOf(route)).find(([k]) => k === pageKey(route))?.[1];
