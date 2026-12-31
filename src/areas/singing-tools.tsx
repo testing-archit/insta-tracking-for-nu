@@ -11,7 +11,7 @@ import { Choice, Field, Select, toast } from '../ui';
 import { beatNow, hzOf, note, Player, setRhythm, stopRhythm, useRhythm } from './singing-sound';
 import { Empty, Hint, Pair, SectionHead, dm } from '../parts';
 
-export const colour = (name: string) => getComputedStyle(document.documentElement).getPropertyValue(name).trim() || '#10262b';
+export const colour = (name: string) => getComputedStyle(document.documentElement).getPropertyValue(name).trim() || '#2d1c28';
 /** Sargam with its Western name beside it, for her Sa. */
 export const both = (semi: number, sa: string) => `${SARGAM[((semi % 12) + 12) % 12]} (${PITCHES[(((PITCHES.indexOf(sa) + semi) % 12) + 12) % 12]})`;
 export const LEGEND = 'Small letters are komal: re, ga, dha, ni. Plain ma is small, and Ma is tivra.';

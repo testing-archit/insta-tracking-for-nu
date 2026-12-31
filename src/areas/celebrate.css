@@ -1,8 +1,8 @@
 /* New Year on Home */
-.festive { position: relative; display: flex; align-items: center; justify-content: space-between; gap: 10px 18px; flex-wrap: wrap; min-height: 72px; padding: 12px 18px !important; margin-bottom: 12px; overflow: hidden; background: linear-gradient(100deg, var(--night), #14444d 60%, #1b5560) !important; color: #fff; }
-.festive > :not(.specks) { position: relative; } .festive p { font-size: 16px; font-weight: 600; color: #dcebea; } .festive p > b { font-size: 27px; font-weight: 640; letter-spacing: -.025em; color: #ffbe4d; margin-right: 8px; vertical-align: -2px; font-variant-numeric: tabular-nums; }
+.festive { position: relative; display: flex; align-items: center; justify-content: space-between; gap: 10px 18px; flex-wrap: wrap; min-height: 72px; padding: 12px 18px !important; margin-bottom: 12px; overflow: hidden; background: linear-gradient(100deg, var(--night), #572b4b 60%, #6c375e) !important; color: #fff; }
+.festive > :not(.specks) { position: relative; } .festive p { font-size: 16px; font-weight: 600; color: #f1e3e9; } .festive p > b { font-size: 27px; font-weight: 640; letter-spacing: -.025em; color: #ffbe4d; margin-right: 8px; vertical-align: -2px; font-variant-numeric: tabular-nums; }
 .festive .btn { background: rgb(255 255 255 / .12); border-color: rgb(255 255 255 / .3); color: #fff; }
-.festive-clock { display: flex; gap: 14px; } .festive-clock > span { display: grid; justify-items: center; min-width: 40px; } .festive .festive-clock b { margin: 0; color: #fff; line-height: 1.1; animation: tick .22s ease-out; } .festive-clock small { font-size: 12px; font-weight: 500; color: #a9c5c6; }
+.festive-clock { display: flex; gap: 14px; } .festive-clock > span { display: grid; justify-items: center; min-width: 40px; } .festive .festive-clock b { margin: 0; color: #fff; line-height: 1.1; animation: tick .22s ease-out; } .festive-clock small { font-size: 12px; font-weight: 500; color: #d6b4c3; }
 .specks { position: absolute; inset: 0; pointer-events: none; } .specks i { position: absolute; left: var(--x); top: var(--y); width: 5px; height: 8px; border-radius: 1.5px; background: var(--c); opacity: .55; }
 .new .specks i { top: -12px; animation: drift var(--s) linear var(--d) infinite; will-change: transform; } .countdown .specks i { width: 4px; height: 4px; border-radius: 50%; background: #fff; animation: twinkle var(--s) ease-in-out var(--d) infinite; }
 @keyframes drift { from { transform: translateY(0) rotate(0); } to { transform: translateY(170px) translateX(22px) rotate(420deg); } }
@@ -10,7 +10,7 @@
 @keyframes tick { from { opacity: .35; transform: translateY(-5px); } }
 
 /* The party */
-.party { width: 100vw; height: 100dvh; max-width: none; max-height: none; margin: 0; overflow: hidden; color: #fff; background: radial-gradient(120% 80% at 50% 100%, #1b5963 0, #0b2f36 55%, #061d22 100%); cursor: pointer; animation: party-in .35s ease-out; } .party::backdrop { background: none; }
+.party { width: 100vw; height: 100dvh; max-width: none; max-height: none; margin: 0; overflow: hidden; color: #fff; background: radial-gradient(120% 80% at 50% 100%, #743957 0, #3d1c34 55%, #271021 100%); cursor: pointer; animation: party-in .35s ease-out; } .party::backdrop { background: none; }
 .party:focus { outline: none; }
 .party.out { opacity: 0; transition: opacity .25s ease-in; }
 .party canvas { position: absolute; inset: 0; width: 100%; height: 100%; }
@@ -20,7 +20,7 @@
 .roll { transform: translateY(-1em); animation: roll .7s cubic-bezier(.6, 0, .2, 1) .85s backwards; } .roll i { display: block; height: 1em; font-style: normal; }
 .party h2 { font-size: clamp(32px, 8.6vw, 76px); font-weight: 640; letter-spacing: -.03em; line-height: 1.12; margin-top: .3em; display: flex; flex-wrap: wrap; justify-content: center; gap: 0 .26em; } .word { display: inline-flex; } .word > span { animation: letter .5s cubic-bezier(.2, .9, .3, 1.3) calc(1.25s + var(--n) * .04s) both; }
 .party-count { font-size: clamp(180px, 56vw, 460px); font-weight: 700; letter-spacing: -.05em; line-height: 1; color: #ffbe4d; font-variant-numeric: tabular-nums; animation: count 1s ease-out both; }
-.party-close { position: absolute; right: 14px; bottom: calc(14px + env(safe-area-inset-bottom)); min-height: 42px; padding: 0 16px; border: 1px solid rgb(255 255 255 / .28); border-radius: 8px; background: rgb(6 29 34 / .55); color: #fff; font-weight: 600; cursor: pointer; }
+.party-close { position: absolute; right: 14px; bottom: calc(14px + env(safe-area-inset-bottom)); min-height: 42px; padding: 0 16px; border: 1px solid rgb(255 255 255 / .28); border-radius: 8px; background: rgb(39 16 33 / .55); color: #fff; font-weight: 600; cursor: pointer; }
 @keyframes party-in { from { opacity: 0; } }
 @keyframes rise { from { transform: translateY(60%); opacity: 0; } }
 @keyframes roll { from { transform: translateY(0); } }

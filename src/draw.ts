@@ -4,7 +4,7 @@ import { upload } from './api';
 import { saveFile } from './parts';
 
 export const W = 1080, FONT = '"Host Grotesk Variable", sans-serif';
-export const TINT: Record<string, [string, string]> = { Paper: ['#ffffff', '#10262b'], Ink: ['#10262b', '#ffffff'], Rose: ['#b02a4c', '#ffffff'], Photo: ['#1b3a42', '#ffffff'] };
+export const TINT: Record<string, [string, string]> = { Paper: ['#ffffff', '#2d1c28'], Ink: ['#2d1c28', '#ffffff'], Rose: ['#b02a4c', '#ffffff'], Photo: ['#48283f', '#ffffff'] };
 export const picture = (url: string) => new Promise<HTMLImageElement>((ok, no) => { const i = new Image(); i.onload = () => ok(i); i.onerror = () => no(new Error('That picture could not be opened.')); i.src = url; });
 export function canvas(h: number, w = W): [HTMLCanvasElement, CanvasRenderingContext2D] { const c = document.createElement('canvas'); c.width = w; c.height = h; return [c, c.getContext('2d')!]; }
 export function fill(g: CanvasRenderingContext2D, src: CanvasImageSource, sw: number, sh: number, w: number, h: number) { const k = Math.max(w / sw, h / sh); g.drawImage(src, (w - sw * k) / 2, (h - sh * k) / 2, sw * k, sh * k); }
@@ -17,13 +17,13 @@ export function fit(g: CanvasRenderingContext2D, text: string, o: { max: number;
 }
 export const COVER_LOOKS = ['Clean', 'Shade', 'Block'] as const;
 export function drawCover(g: CanvasRenderingContext2D, src: { el: CanvasImageSource; w: number; h: number } | null, title: string, look: string, place: string) {
-  const h = 1920; g.fillStyle = '#1b3a42'; g.fillRect(0, 0, W, h);
+  const h = 1920; g.fillStyle = '#48283f'; g.fillRect(0, 0, W, h);
   if (src) fill(g, src.el, src.w, src.h, W, h);
   if (!title.trim()) return;
   const t = fit(g, title.trim(), { max: 132, min: 56, width: 860, height: 520, weight: 700, line: 1.08 }), tall = t.lines.length * t.lh, y = place === 'Top' ? 330 : place === 'Middle' ? (h - tall) / 2 : 1590 - tall;
   if (look === 'Shade') { const s = g.createLinearGradient(0, y - 260, 0, y + tall + 260); s.addColorStop(0, 'rgba(0,0,0,0)'); s.addColorStop(0.35, 'rgba(0,0,0,.62)'); s.addColorStop(0.65, 'rgba(0,0,0,.62)'); s.addColorStop(1, 'rgba(0,0,0,0)'); g.fillStyle = s; g.fillRect(0, y - 260, W, tall + 520); }
   g.textBaseline = 'top'; g.textAlign = 'left';
-  t.lines.forEach((l, i) => { const at = y + i * t.lh; if (look === 'Block') { g.fillStyle = '#ffffff'; g.fillRect(92, at - 8, g.measureText(l).width + 36, t.lh + 2); g.fillStyle = '#10262b'; } else { g.shadowColor = look === 'Clean' ? 'rgba(0,0,0,.55)' : 'transparent'; g.shadowBlur = 26; g.fillStyle = '#ffffff'; } g.fillText(l, 110, at); g.shadowBlur = 0; });
+  t.lines.forEach((l, i) => { const at = y + i * t.lh; if (look === 'Block') { g.fillStyle = '#ffffff'; g.fillRect(92, at - 8, g.measureText(l).width + 36, t.lh + 2); g.fillStyle = '#2d1c28'; } else { g.shadowColor = look === 'Clean' ? 'rgba(0,0,0,.55)' : 'transparent'; g.shadowBlur = 26; g.fillStyle = '#ffffff'; } g.fillText(l, 110, at); g.shadowBlur = 0; });
 }
 export function drawSlide(g: CanvasRenderingContext2D, s: { title: string; text: string }, look: string, img: HTMLImageElement | null, n: number, of: number) {
   const h = 1350, [bg, ink] = TINT[look] ?? TINT.Paper, photo = look === 'Photo' || img; g.fillStyle = bg; g.fillRect(0, 0, W, h);

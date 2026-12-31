@@ -19,5 +19,5 @@ export const metadata: Metadata = {
   icons: { icon: { url: '/api/icon/64.png', type: 'image/png' }, apple: '/api/icon/180.png' },
   appleWebApp: { capable: true, title: 'Studio', statusBarStyle: 'black-translucent' }, other: { 'apple-mobile-web-app-capable': 'yes' }, formatDetection: { telephone: false, email: false, address: false, date: false },
 };
-export const viewport: Viewport = { width: 'device-width', initialScale: 1, viewportFit: 'cover', themeColor: '#0b2f36' };
+export const viewport: Viewport = { width: 'device-width', initialScale: 1, viewportFit: 'cover', themeColor: '#32142c' };
 export default function Layout({ children }: { children: ReactNode }) { return <html lang="en-IN" suppressHydrationWarning><body><div id="root">{children}</div></body></html>; }
