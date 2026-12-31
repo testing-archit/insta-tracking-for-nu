@@ -66,7 +66,7 @@ export const kinds = {
   snippet: rec('snippet', { type: z.enum(['hook', 'reply', 'faq']).default('hook'), title: s(2000), text: s(4000) }),
   template: rec('template', { title: s(), pillar: opt(PILLARS), series: s(), format: z.enum(FORMATS).default('Reel'), hook: s(2000), script: s(50_000), shots: z.array(z.string().max(2000)).max(60).default([]), checklist: z.array(z.string().max(2000)).max(60).default([]), caption: s(5000) }),
   board: rec('board', { title: s(), note: s(8000), projectId: ref, items: z.array(z.object({ id, fileId: ref, note: s(1000), link: s(2000) })).max(60).default([]) }),
-  carousel: rec('carousel', { title: s(), projectId: ref, look: z.enum(LOOKS).default('Paper'), slides: z.array(z.object({ id, title: s(), text: s(2000), fileId: ref })).max(10).default([]) }),
+  carousel: rec('carousel', { title: s(), projectId: ref, look: z.enum(LOOKS).default('Paper'), slides: z.array(z.object({ id, title: s(), text: s(2000), fileId: ref })).max(20).default([]) }),
   storyplan: rec('storyplan', { title: s(), date: day, frames: z.array(z.object({ id, text: s(1000), sticker: s(200), done: z.boolean().default(false) })).max(40).default([]) }),
   collab: rec('collab', { ...added.collab, name: s(), handle: s(60), stage: z.enum(COLLAB_STAGES).default('Idea'), idea: s(8000), notes: s(8000), date: day, projectId: ref }),
   original: rec('original', { ...added.original, title: s(), text: s(20_000), notes: s(8000), finished: z.boolean().default(false), fileIds: ids }),

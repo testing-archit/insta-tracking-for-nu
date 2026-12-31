@@ -2,18 +2,19 @@ import { useState } from 'react';
 import { useApp } from '../App';
 import { del, post, useFiles, useGet } from '../api';
 import { flush, long, save, sync, today, useCan, useItem } from '../store';
-import { copy, Field, src, toast } from '../ui';
+import { copy, Field, src, Switch, toast } from '../ui';
 import { useEffect } from 'react';
+import { CapPreview, CommentState, Covered, Going, Held, PauseBar } from '../areas/posting';
 
-interface Check { fingerprint: string; problems: string[]; reminders: string[]; canPublish: boolean; username: string; attempt: { state: string; run_at: number; error: string; log: { at: number; text: string }[] } | null }
+interface Check { fingerprint: string; problems: string[]; reminders: string[]; canPublish: boolean; username: string; attempt: { state: string; held?: number; comment_state?: string; comment_error?: string; run_at: number; error: string; log: { at: number; text: string }[] } | null }
 export function ReviewPage({ id }: { id: string }) {
-  const { go } = useApp(), p = useItem('project', id), files = useFiles(), [ready, setReady] = useState(false), [ok, setOk] = useState(false), [busy, setBusy] = useState(false), [slide, setSlide] = useState(0);
+  const { go } = useApp(), p = useItem('project', id), files = useFiles(), [ready, setReady] = useState(false), [ok, setOk] = useState(false), [busy, setBusy] = useState(false), [slide, setSlide] = useState(0), [covered, setCovered] = useState(false);
   // Send her latest changes first, so what she approves is what she sees.
   useEffect(() => { flush().catch((e) => toast(e.message)).finally(() => setReady(true)); }, []);
-  const mayPost = useCan('post'), check = useGet<Check>(ready ? `/api/publish/${id}` : null, (d) => !!d.attempt && d.attempt.state !== 'published' && (d.attempt.state === 'approved' && d.attempt.run_at > Date.now() + 30_000 ? 30_000 : 2000));
+  const mayPost = useCan('post'), check = useGet<Check>(ready ? `/api/publish/${id}` : null, (d) => !!d.attempt && (d.attempt.state !== 'published' || ['waiting', 'sending'].includes(d.attempt.comment_state ?? '')) && !d.attempt.held && (d.attempt.state === 'approved' && d.attempt.run_at > Date.now() + 30_000 ? 30_000 : 2000));
   useEffect(() => { if (check.data?.attempt?.state === 'published') void sync(); }, [check.data?.attempt?.state]);
   if (!p) return <p className="empty">This project was deleted.</p>;
-  const c = check.data, a = c?.attempt, waiting = a?.state === 'approved' && a.run_at > Date.now(), final = p.finalIds.map((f) => files.data?.files.find((x) => x.id === f)).filter((f) => !!f), f = final[Math.min(slide, final.length - 1)];
+  const c = check.data, a = c?.attempt, held = !!a?.held && a.state === 'approved', waiting = a?.state === 'approved' && !held && a.run_at > Date.now(), final = p.finalIds.map((f) => files.data?.files.find((x) => x.id === f)).filter((f) => !!f), f = final[Math.min(slide, final.length - 1)];
   const act = async (run: () => Promise<unknown>, said: string) => { setBusy(true); try { await flush(); await run(); await sync(); toast(said); } catch (e) { toast((e as Error).message); } setOk(false); await check.reload(); setBusy(false); };
   const approve = (when: 'now' | 'scheduled') => act(() => post(`/api/publish/${id}`, { fingerprint: c!.fingerprint, when }), when === 'now' ? 'Approved. It’s on its way.' : 'Approved and scheduled');
   const byHand = () => { save('project', id, { stage: 'Published', publishedOn: p.publishedOn || today() }); toast('Marked as posted'); go(`content/project/${id}`); };
@@ -22,15 +23,18 @@ export function ReviewPage({ id }: { id: string }) {
       <p><a className="back" href={`#/content/project/${id}`}>Back to {p.title || 'the project'}</a></p>
       <h1 className="plain">One last look</h1>
       {check.error && <p className="error">{check.error}</p>}
+      <PauseBar quiet />
       <div className="review">
-        <article className={`phone ${p.format === 'Reel' || p.format === 'Story' ? 'tall' : ''}`}>
+        <article className={`phone ${p.format === 'Reel' || p.format === 'Story' ? 'tall' : ''} ${covered ? 'as-reel' : ''}`}>
           <header><b>{c?.username || 'damnitavni'}</b></header>
-          <div className="frame">{f ? f.type === 'video' ? <video key={f.id} src={src(f)} controls playsInline preload="metadata" /> : <img src={src(f)} alt="What you’re posting" /> : <p>Choose the finished {p.format === 'Photo' ? 'photo' : 'video'} in the project first.</p>}{p.coverText && f?.type !== 'video' && <span>{p.coverText}</span>}</div>
+          <div className="frame">{f ? f.type === 'video' ? <video key={f.id} src={src(f)} controls={!covered} playsInline preload="metadata" /> : <img src={src(f)} alt="What you’re posting" /> : <p>Choose the finished {p.format === 'Photo' ? 'photo' : 'video'} in the project first.</p>}{p.coverText && f?.type !== 'video' && <span>{p.coverText}</span>}{covered && <Covered />}</div>
+          {p.format === 'Reel' && f && <Switch label="Show what Instagram covers" hint={covered ? 'Roughly. Keep words out of the shaded parts.' : undefined} on={covered} onChange={setCovered} />}
           {final.length > 1 && <div className="slides">{final.map((x, n) => <button key={x!.id} aria-pressed={n === slide} onClick={() => setSlide(n)}>{n + 1}</button>)}</div>}
-          <p className="cap">{p.format === 'Story' ? 'Stories don’t carry a caption.' : p.caption || 'No caption yet.'}</p>
+          <CapPreview p={p} name={c?.username || 'damnitavni'} />
         </article>
         <div>
-          {a && <section className="status"><h2>{waiting ? 'Approved' : a.state === 'published' ? 'Posted' : 'Posting now'}</h2><p>{waiting ? `Goes out ${new Date(a.run_at).toLocaleString('en-IN', { weekday: 'long', day: 'numeric', month: 'long', hour: 'numeric', minute: '2-digit' })}.` : a.log.at(-1)?.text}</p>{waiting && mayPost && <button className="btn" disabled={busy} onClick={() => act(() => del(`/api/publish/${id}`), 'Cancelled. Nothing will be posted.')}>Cancel the schedule</button>}{a.state === 'published' && <a className="btn solid" href={`#/content/project/${id}`}>Back to the project</a>}</section>}
+          {a && <section className="status"><h2>{held ? 'Held' : waiting ? 'Approved' : a.state === 'published' ? 'Posted' : 'Posting now'}</h2><p>{waiting ? `Goes out ${new Date(a.run_at).toLocaleString('en-IN', { weekday: 'long', day: 'numeric', month: 'long', hour: 'numeric', minute: '2-digit' })}.` : a.log.at(-1)?.text}</p>{held && mayPost && <Held id={id} busy={busy} run={act} />}{a.state === 'published' && <CommentState a={a} projectId={id} reload={check.reload} />}{(waiting || held) && mayPost && <button className="btn" disabled={busy} onClick={() => act(() => del(`/api/publish/${id}`), 'Cancelled. Nothing will be posted.')}>Cancel the schedule</button>}{a.state === 'published' && <a className="btn solid" href={`#/content/project/${id}`}>Back to the project</a>}</section>}
+          <Going p={p} />
           {!a && p.stage !== 'Published' && <>
             {c && c.problems.length > 0 && <section><h2>Fix before posting</h2><ul className="points">{c.problems.map((x) => <li key={x}>{x}</li>)}</ul></section>}
             {c && c.reminders.length > 0 && <section><h2>Worth a look</h2><ul className="points">{c.reminders.map((x) => <li key={x}>{x}</li>)}</ul></section>}

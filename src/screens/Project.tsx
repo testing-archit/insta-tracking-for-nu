@@ -5,6 +5,7 @@ import { useApp } from '../App';
 import { askAi, post, useFiles, useGet } from '../api';
 import { nextStep } from '../plan';
 import { ago, flush, getItem, newId, remove, save, today, useAll, useCan, useItem, type Project } from '../store';
+import { PostOptions, TagSets } from '../areas/posting';
 import { CoverMaker, templateFrom } from './Create';
 import { Checks, Choice, copy, Field, Files, Prompter, Proposals, Sample, Select, Sheet, Title, toast, undoable } from '../ui';
 
@@ -31,7 +32,7 @@ export function ProjectPage({ id }: { id: string }) {
       <p><a className="back" href="#/content/projects">All projects</a></p>
       <div className="titlebar"><Title value={p.title} onChange={(title) => set({ title })} placeholder="Name this project" label="Project title" />{p.sample && <Sample />}</div>
       <p className="next">{p.stage === 'Published' ? 'Posted. Add how it did below.' : `Next: ${nextStep(p).toLowerCase()}.`}</p>
-      {locked && <p className="offline">This is approved and scheduled. Changing the caption or files cancels that approval. <a href={`#/content/review/${id}`}>See the schedule</a></p>}
+      {locked && <p className="offline">This is approved and scheduled. Changing the caption, files or anything that goes along with the post cancels that approval. <a href={`#/content/review/${id}`}>See the schedule</a></p>}
       <Choice label="Stage" value={p.stage} options={[...STAGES]} onChange={(s) => (s === 'Scheduled' || (s === 'Published' && p.stage !== 'Published') ? go(`content/review/${id}`) : set({ stage: s as Project['stage'] }))} />
       <div className="actions"><button className="btn solid" onClick={() => go(`content/review/${id}`)}>{p.stage === 'Published' ? 'See the post' : 'Preview and approve'}</button><button className="btn" onClick={() => setHistory(true)}>Earlier versions</button><button className="btn" onClick={() => templateFrom(p)}>Save as template</button></div>
 
@@ -52,14 +53,16 @@ export function ProjectPage({ id }: { id: string }) {
       </section>
       <section><h2>Post</h2>
         <Field label="Caption" value={p.caption} onChange={(caption) => set({ caption })} rows={4} hint={`${p.caption.length} of 2,200 characters`} aside={p.caption && <button className="btn small" onClick={() => copy(p.caption, 'Caption copied')}>Copy</button>} />
+        <TagSets p={p} set={set} />
         <Proposals task="captions" id={id} keep={id} button={voice?.examples.length || voice?.sound ? 'Draft captions in my voice' : 'Draft captions'} use={(caption) => set({ caption })} />
         {p.caption.trim() && <Translate id={id} use={(caption) => set({ caption })} />}
-        <Field label="Words on the cover" value={p.coverText} onChange={(coverText) => set({ coverText })} aside={p.format === 'Reel' && <button className="btn small" onClick={() => setCover(true)}>{p.coverId ? 'Change the cover' : 'Make a cover'}</button>} />
+        <Field label="Words on the cover" value={p.coverText} onChange={(coverText) => set({ coverText })} aside={p.format === 'Reel' && <button className="btn small" onClick={() => setCover(true)}>{p.coverId || p.coverAt >= 0 ? 'Change the cover' : 'Make a cover'}</button>} />
         <Field label="Credits" value={p.credits} onChange={(credits) => set({ credits })} rows={2} placeholder="Singer, composer, lyricist, who held the camera" aside={song && !p.credits && <button className="btn small" onClick={() => set({ credits: [`Song: ${song.title}`, song.artist && `Original artist: ${song.artist}`, song.writers && `Written by: ${song.writers}`].filter(Boolean).join('\n') })}>Fill from song</button>} />
         <div className="pair"><Field label="Post on" type="date" value={p.date} onChange={(date) => set({ date })} /><Field label="Time" type="time" value={p.time} onChange={(time) => set({ time })} /></div>
         <Choice label="Pillar" value={p.pillar} options={[...PILLARS]} onChange={(v) => set({ pillar: v as Project['pillar'] })} />
         <div className="pair"><Field label="Series" value={p.series} onChange={(v) => set({ series: v })} list={series} /><Select label="Opening type" value={p.hookType} onChange={(v) => set({ hookType: v as Project['hookType'] })} options={[['', 'Not set'], ...HOOKS.map((h): [string, string] => [h, h])]} /></div>
       </section>
+      <PostOptions p={p} set={set} />
       </div><div>
       {p.stage === 'Published' && <Numbers p={p} />}
       <section><h2>Plan</h2>

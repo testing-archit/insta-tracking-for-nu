@@ -69,6 +69,30 @@ Set `META_WEBHOOK_TOKEN` in `.env` to a phrase you make up. In the Meta app, und
 - The account comes from `/me/assigned_instagram_accounts`. If more than one was shared, the app asks for just one.
 - All calls go to `graph.facebook.com` with the token in a header. `debug_token` is the one exception: Meta takes the token being checked in the address.
 
+## Extras on a post
+
+Each one is part of what she approves. Changing it cancels the approval. If Instagram refuses a post because of one, nothing goes out, the app says which extras it had, and it never tries again without them.
+
+Read in Meta's reference for `POST /{ig-user}/media` on 31 December 2026. That page has no list of what works with which login, so "named for Unified Login" below means the docs say so outright. None of these has been tried on the real account yet.
+
+| Extra | Sent as | What Meta says | Unified Login |
+|---|---|---|---|
+| Collaborators | `collaborators`, up to 3 names | reels, photos, and the carousel itself, not stories | not stated |
+| Tagged people | `user_tags`, with a spot from 0 to 1 on photos, names only on reels | photos, reels, stories. Tags on carousel slides aren't described, so they are sent on each picture | not stated |
+| Location | `location_id`, a Facebook Page with an address, found with `pages/search` | not on stories or slides | not stated, and the search may need a permission this app doesn't ask for. A Page number can be typed instead |
+| Alt text | `alt_text`, up to 1,000 characters | photos and photo slides only, not reels or stories | not stated |
+| Name for the sound | `audio_name` | reels with original sound, can be named once | not stated |
+| Trial reel | `trial_params`, `MANUAL` or `SS_PERFORMANCE` | reels only. With `MANUAL`, sharing with everyone happens in the Instagram app; there is no API for it | changelog names Facebook Login and Instagram Login only |
+| AI label | `is_ai_generated` | on the carousel itself, never on slides | only Facebook Login and Instagram Login are named |
+| Cover from the video | `thumb_offset` in milliseconds | `cover_url` wins when both are sent, so only one is | not stated |
+| First comment | `POST /{media}/comments` after the post is live | needs `instagram_manage_comments`. Commenting on your own new post isn't described | permission is named |
+
+- **Carousels** take 2 to 20 slides.
+- **First comment** is sent once. If Instagram refuses it, she can send it again. If the answer is lost, the app says to look at the post and won't send it again.
+- **Pausing** keeps approvals. A post whose time passes during a pause waits until she picks: now, a new time, or cancel. Once Instagram has been told to publish, pausing can't call it back.
+- **Paid partnership label:** Meta offers it to apps with Facebook Login only, so she adds it in the Instagram app.
+- **Daily limit:** Meta's pages disagree, 50 in one place and 100 in another. The app reports whatever Instagram answers.
+
 ## What Instagram doesn't allow through its API
 
 Deleting posts, commenting on posts she is only tagged in, story mentions, music from Instagram's library, filters, stickers and links in stories, and scheduling on Instagram's side. This app does its own scheduling, so the server must be running at posting time. For anything else, the review screen has a posting-by-hand checklist.
