@@ -7,6 +7,8 @@ import { clearSamples, create, getPrefs, remove, save, useAll, useItem, type Son
 import { Checks, Choice, Field, Prompter, Recorder, Sample, Select, Sheet, Tabs, Thumb, toast, undoable, Upload } from '../ui';
 import { short } from '../../shared/edit';
 import { Practice } from './Practice';
+import { noteSung, SingToday } from '../areas/singing-tools';
+import { LyricMarks, SongPractice, SongProgress } from '../areas/singing-track';
 import { TakePage } from './Take';
 import { Compare, Originals, Range, Requests, SetlistPage, Setlists } from './Voice';
 import { NOTES } from '../pitch';
@@ -16,20 +18,20 @@ const tabs = (at: string) => <Tabs base="music" at={at} items={[['songs', 'Songs
 export function Music({ route }: { route: string[] }) {
   if (route[1] === 'take') return <TakePage id={route[2]} />;
   if (route[1] === 'recordings') return <Recordings />;
-  if (route[1] === 'practice') return <Practice tabs={tabs('practice')} />;
+  if (route[1] === 'practice') return <Practice tabs={tabs('practice')} tool={route[2]} />;
+  if (route[1] === 'progress') return <SongProgress id={route[2]} />;
   if (route[1] === 'compare') return <Compare a={route[2]} b={route[3]} />;
   if (route[1] === 'setlist') return <SetlistPage id={route[2]} />;
   const Page = { originals: Originals, setlists: Setlists, range: Range, requests: Requests }[route[1]];
   return Page ? <Page tabs={tabs(route[1])} /> : <Songs />;
 }
 function Songs() {
-  const { edit, make } = useApp(), songs = useAll('song'), [stage, setStage] = useState('All'), [pick, setPick] = useState('');
-  const shown = songs.filter((s) => stage === 'All' || s.stage === stage).sort((a, b) => a.title.localeCompare(b.title)), picked = songs.find((s) => s.id === pick);
-  const choose = () => { const known = songs.filter((s) => s.stage !== 'Want to learn'), from = (known.length ? known : songs).filter((s) => s.id !== pick || songs.length === 1); if (from.length) setPick(from[Math.floor(Math.random() * from.length)].id); };
+  const { edit, make } = useApp(), songs = useAll('song'), [stage, setStage] = useState('All');
+  const shown = songs.filter((s) => stage === 'All' || s.stage === stage).sort((a, b) => a.title.localeCompare(b.title));
   return (
     <>
       <Head action={<button className="btn solid" onClick={() => make('song')}>New song</button>}>Songs, credits and permissions.</Head>{tabs('songs')}
-      {songs.length > 0 && <div className="pick">{picked ? <><p>Sing this one</p><button className="picked" onClick={() => edit('song', picked.id)}>{picked.title || 'Untitled song'}</button></> : <p>Can’t decide what to sing?</p>}<button className="btn" onClick={choose}>{picked ? 'Pick another' : 'Pick a song for me'}</button></div>}
+      <SingToday />
       <div className="filters" role="group" aria-label="Show">{['All', ...SONG_STAGES].map((s) => <button key={s} aria-pressed={stage === s} onClick={() => setStage(s)}>{s}</button>)}</div>
       {shown.length ? <ul className="rows">{shown.map((s) => <li key={s.id}><button className="row" onClick={() => edit('song', s.id)}><span><strong>{s.title || 'Untitled song'}{s.sample && <Sample />}</strong><small>{[s.artist, s.mood].filter(Boolean).join(', ') || s.stage}</small></span><em>{s.sa && `Sa is ${s.sa}`}<small>{s.rights === 'Allowed' ? 'Permission noted' : s.rights === 'Not checked' ? 'Rights not checked' : s.rights}</small></em></button></li>)}</ul> : <p className="empty">{songs.length ? 'No songs match. Try another filter.' : 'Add the first song. The one you always end up humming is a good start.'}</p>}
     </>
@@ -46,14 +48,16 @@ export function SongSheet({ id, onClose }: { id: string; onClose: () => void }) 
       <Choice label="How well do you know it?" value={s.stage} options={[...SONG_STAGES]} onChange={(v) => set({ stage: v as Song['stage'] })} />
       <div className="pair"><Select label="Your Sa for this song" value={s.sa} onChange={(sa) => set({ sa })} options={[['', 'Not set'], ...PITCHES.map((p): [string, string] => [p, p])]} /><Field label="Mood" value={s.mood} onChange={(mood) => set({ mood })} placeholder="Rainy, heartbreak" /></div>
       <div className="pair"><Select label="Lowest note" value={s.low} onChange={(low) => set({ low })} options={[['', 'Not set'], ...NOTES.map((n): [string, string] => [n, n])]} /><Select label="Highest note" value={s.high} onChange={(high) => set({ high })} options={[['', 'Not set'], ...NOTES.map((n): [string, string] => [n, n])]} /></div>
-      <div className="actions"><button className="btn solid" onClick={() => { if (s.sa) setSound({ sa: s.sa }); startTanpura(s.sa || undefined); onClose(); go('music/practice'); }}>Practise with tanpura</button><button className="btn" onClick={() => { const pid = create('project', { title: `${s.title} cover`, songId: id, pillar: 'Music', stage: 'Planning', sample: s.sample, checklist: s.checklist.map((c) => ({ ...c })) }); onClose(); edit('project', pid); }}>Start a cover project</button></div>
+      <div className="actions"><button className="btn solid" onClick={() => { noteSung(s); if (s.sa) setSound({ sa: s.sa }); startTanpura(s.sa || undefined); onClose(); go('music/practice'); }}>Practise with tanpura</button><button className="btn" onClick={() => { const pid = create('project', { title: `${s.title} cover`, songId: id, pillar: 'Music', stage: 'Planning', sample: s.sample, checklist: s.checklist.map((c) => ({ ...c })) }); onClose(); edit('project', pid); }}>Start a cover project</button></div>
       {(takes.length > 0 || projects.length > 0) && <ul className="rows">{takes.map((t) => <li key={t.id}><a className="row" href={`#/music/take/${t.fileId}`}><span><strong>{t.title || 'Recording'}</strong><small>{t.best ? 'Best take' : 'Take'}</small></span></a></li>)}{projects.map((p) => <li key={p.id}><button className="row" onClick={() => edit('project', p.id)}><span><strong>{p.title}</strong><small>Project, {p.stage.toLowerCase()}</small></span></button></li>)}</ul>}
+      <SongPractice id={id} onClose={onClose} />
       <Field label="Recording notes" value={s.notes} onChange={(notes) => set({ notes })} rows={2} placeholder="Where to breathe, the tricky line" />
       <h3>Rights and permission</h3>
       <Choice hideLabel label="Permission" value={s.rights} options={[...RIGHTS]} onChange={(v) => set({ rights: v as Song['rights'] })} />
       <Field label="Permission notes" value={s.rightsNotes} onChange={(rightsNotes) => set({ rightsNotes })} rows={2} placeholder="Who you asked, what they said, licence for the backing track" hint="This is your own record. The app can’t tell you whether you have the rights." />
       <Checks label="Before publishing" items={s.checklist} onChange={(checklist) => set({ checklist })} add="Add a step" />
       <Field label="Lyrics, for your eyes" value={s.lyrics} onChange={(lyrics) => set({ lyrics })} rows={4} hint="Kept private and never sent to AI." aside={s.lyrics && <button className="btn small" onClick={() => setPrompt(true)}>Open prompter</button>} />
+      <LyricMarks id={id} />
       <Field label="Link to listen" type="url" value={s.url} onChange={(url) => set({ url })} aside={safeUrl(s.url) && <a className="btn small" href={safeUrl(s.url)} target="_blank" rel="noreferrer">Open</a>} />
       {prompt && <Prompter title={s.title} text={s.lyrics} onClose={() => setPrompt(false)} />}
     </Sheet>

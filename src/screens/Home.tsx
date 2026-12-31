@@ -13,6 +13,7 @@ import { Answer, Formats, Hero, Latest, Moved, Online, Places, Small, useOvervie
 import { KEY_DATES } from '../../shared/dates';
 import { quiet, workload } from '../../shared/grow';
 import { Welcome } from './Welcome';
+import { RestNudge } from '../areas/singing-tools';
 import { Pill, Recorder, Sample, toast, undoable, Upload } from '../ui';
 
 const greeting = () => { const h = new Date().getHours(); return h < 12 && h > 3 ? 'Good morning' : h < 17 && h > 3 ? 'Good afternoon' : 'Good evening'; };
@@ -50,6 +51,7 @@ export function Home() {
       {reading ? <Letter text={letter} onClose={() => { setReading(false); savePrefs({ letterOpened: true }); }} /> : letter && !prefs.letterOpened && <section className="notice"><p>There’s a letter for you.</p><button className="btn solid" onClick={() => setReading(true)}>Open it</button></section>}
       {!prefs.igLater && can(me, 'admin') && <ConnectCard onLater={() => { savePrefs({ igLater: true }); toast('You can connect any time from Profile, Settings'); }} />}
       {me?.owner && (!letter || prefs.letterOpened) && !reading && <Welcome />}
+      <RestNudge />
       {stuck && <section className="notice stuck"><p>Instagram hasn’t sent new numbers since {asOf}.<small>Everything else works. You can add a post’s numbers from a screenshot meanwhile.</small></p><div className="actions"><button className="btn solid" onClick={() => go('insights/results/add')}>Add from a screenshot</button>{can(me, 'admin') && <button className="btn quiet" onClick={() => go('profile/settings')}>See why</button>}</div></section>}
       {live && <div className="bento"><Hero o={ig!} posts={mine} /><section className="panel up-next s4">{upNext}{ig!.can.comments && can(me, 'inbox') && <Answer />}</section><Small o={ig!} /><Latest posts={mine} n={8} span={8} /><Moved o={ig!} /><Watchers o={ig!} span={3} /><Formats o={ig!} span={3} /><Online o={ig!} span={3} /><Places o={ig!} by="city" title="Cities" span={3} /></div>}
       <Stats items={[

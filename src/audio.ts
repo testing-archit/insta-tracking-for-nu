@@ -1,6 +1,7 @@
 // All sound: the key notes, the tanpura and the live pitch reader.
 import { yin } from './yin';
 import { useSyncExternalStore } from 'react';
+import { LONG } from '../shared/areas/singing';
 import { getItem, getPrefs, save, today } from './store';
 
 export const PITCHES = ['C', 'C#', 'D', 'D#', 'E', 'F', 'F#', 'G', 'G#', 'A', 'A#', 'B'];
@@ -19,19 +20,21 @@ export const SWARAS = [
 export const centsOf = (ratio: number) => 1200 * Math.log2(ratio);
 
 let ctx: AudioContext | undefined;
-function audio() {
+/** The one place sound comes from. Call it from a tap, or the phone keeps it silent. */
+export function audio() {
   ctx ??= new AudioContext();
   if (ctx.state !== 'running') void ctx.resume();
   return ctx;
 }
 
 interface Heard { hz: number; swara: number; off: number; cents: number }
-interface Snap { playing: boolean; listening: boolean; sa: string; first: string; volume: number; heard: Heard | null; micError: string }
-let snap: Snap = { playing: false, listening: false, sa: getPrefs().sa, first: 'Pa', volume: 0.7, heard: null, micError: '' };
+interface Snap { playing: boolean; listening: boolean; sa: string; first: string; volume: number; heard: Heard | null; micError: string; long: number }
+let snap: Snap = { playing: false, listening: false, sa: getPrefs().sa, first: 'Pa', volume: 0.7, heard: null, micError: '', long: 0 };
 const subs = new Set<() => void>();
 const update = (p: Partial<Snap>) => { snap = { ...snap, ...p }; subs.forEach((f) => f()); };
 const sub = (f: () => void) => { subs.add(f); return () => { subs.delete(f); }; };
 export const useSound = () => useSyncExternalStore(sub, () => snap);
+export const soundNow = () => snap;
 
 // Tanpura: each string is built from harmonics that bloom one after another, which gives the buzz.
 const strings = new Map<string, AudioBuffer>();
@@ -167,8 +170,13 @@ function bank() {
   const date = today(), id = `riyaz-${date}`;
   save('riyaz', id, { date, minutes: (getItem('riyaz', id)?.minutes ?? 0) + mins });
 }
+const busy = new Set<string>();
+let began = 0, ended = 0;
+/** Other tools that count as practice while they run. */
+export function practising(what: string, on: boolean) { if (on) busy.add(what); else busy.delete(what); clock(); }
 function clock() {
-  const on = snap.playing || snap.listening;
-  if (on && !since) { since = Date.now(); clockTimer = setInterval(bank, 15_000); }
-  if (!on && since) { bank(); since = 0; clearInterval(clockTimer); }
+  const on = snap.playing || snap.listening || busy.size > 0;
+  if (on && !since) { since = Date.now(); if (since - ended > 5 * 60_000) began = since; clockTimer = setInterval(bank, 15_000); }
+  if (!on && since) { bank(); since = 0; clearInterval(clockTimer); ended = Date.now(); const long = Math.round((ended - began) / 60_000); if (long >= LONG) update({ long }); }
 }
+export const rested = () => { began = Date.now(); update({ long: 0 }); };
