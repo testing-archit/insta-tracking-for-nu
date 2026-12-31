@@ -62,7 +62,7 @@ section > h3 { margin: 18px 0 6px; }
 .letter p { white-space: pre-wrap; font-size: 17px; line-height: 1.65; max-width: 62ch; margin-bottom: 18px; }
 
 /* Buttons */
-.btn { display: inline-flex; align-items: center; justify-content: center; min-height: 42px; padding: 0 15px; border: 1px solid var(--edge); border-radius: 10px; background: var(--card); font-weight: 600; font-size: 15px; line-height: 1.2; text-decoration: none; cursor: pointer; flex-shrink: 0; transition: background .12s, border-color .12s; }
+.btn { display: inline-flex; align-items: center; justify-content: center; min-height: 42px; padding: 0 15px; border: 1px solid var(--edge); border-radius: 10px; background: var(--card); font-weight: 600; font-size: 15px; line-height: 1.2; text-decoration: none; cursor: pointer; flex-shrink: 0; transition: background .12s, border-color .12s, transform .08s; }
 .btn.solid { background: var(--fill); border-color: var(--fill); color: #fff; }
 .btn.small { min-height: 34px; padding: 0 11px; font-size: 14px; }
 .btn.quiet { border-color: transparent; background: none; color: var(--soft); padding-inline: 8px; }

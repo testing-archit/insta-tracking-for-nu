@@ -22,6 +22,7 @@ import { SignIn } from './screens/SignIn';
 import { Team } from './screens/Team';
 import { Unfinished } from './areas/safety-uploads';
 import { Everywhere, SearchButton, SideTools } from './areas/everyday';
+import { Wins } from './areas/celebrate';
 
 const SHEETS = { idea: IdeaSheet, song: SongSheet, deal: DealSheet, invoice: InvoiceSheet, experiment: ExperimentSheet };
 type SheetKind = keyof typeof SHEETS;
@@ -102,7 +103,7 @@ export function App() {
       </div>
       <Everywhere />
       {Open && <Open key={open.id} id={open.id} onClose={close} />}
-      <Toasts />
+      <Wins /><Toasts />
     </Ctx.Provider>
   );
 }

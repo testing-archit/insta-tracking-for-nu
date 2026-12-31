@@ -1,0 +1,41 @@
+/* New Year on Home */
+.festive { position: relative; display: flex; align-items: center; justify-content: space-between; gap: 10px 18px; flex-wrap: wrap; min-height: 72px; padding: 12px 18px !important; margin-bottom: 12px; overflow: hidden; background: linear-gradient(100deg, var(--night), #14444d 60%, #1b5560) !important; color: #fff; }
+.festive > :not(.specks) { position: relative; } .festive p { font-size: 16px; font-weight: 600; color: #dcebea; } .festive p > b { font-size: 27px; font-weight: 640; letter-spacing: -.025em; color: #ffbe4d; margin-right: 8px; vertical-align: -2px; font-variant-numeric: tabular-nums; }
+.festive .btn { background: rgb(255 255 255 / .12); border-color: rgb(255 255 255 / .3); color: #fff; }
+.festive-clock { display: flex; gap: 14px; } .festive-clock > span { display: grid; justify-items: center; min-width: 40px; } .festive .festive-clock b { margin: 0; color: #fff; line-height: 1.1; animation: tick .22s ease-out; } .festive-clock small { font-size: 12px; font-weight: 500; color: #a9c5c6; }
+.specks { position: absolute; inset: 0; pointer-events: none; } .specks i { position: absolute; left: var(--x); top: var(--y); width: 5px; height: 8px; border-radius: 1.5px; background: var(--c); opacity: .55; }
+.new .specks i { top: -12px; animation: drift var(--s) linear var(--d) infinite; will-change: transform; } .countdown .specks i { width: 4px; height: 4px; border-radius: 50%; background: #fff; animation: twinkle var(--s) ease-in-out var(--d) infinite; }
+@keyframes drift { from { transform: translateY(0) rotate(0); } to { transform: translateY(170px) translateX(22px) rotate(420deg); } }
+@keyframes twinkle { 50% { opacity: .1; transform: scale(.6); } }
+@keyframes tick { from { opacity: .35; transform: translateY(-5px); } }
+
+/* The party */
+.party { width: 100vw; height: 100dvh; max-width: none; max-height: none; margin: 0; overflow: hidden; color: #fff; background: radial-gradient(120% 80% at 50% 100%, #1b5963 0, #0b2f36 55%, #061d22 100%); cursor: pointer; animation: party-in .35s ease-out; } .party::backdrop { background: none; }
+.party:focus { outline: none; }
+.party.out { opacity: 0; transition: opacity .25s ease-in; }
+.party canvas { position: absolute; inset: 0; width: 100%; height: 100%; }
+.party-in, .party-count { position: absolute; inset: 0; display: flex; flex-direction: column; align-items: center; justify-content: center; text-align: center; padding: 24px; pointer-events: none; }
+.party-year { display: flex; justify-content: center; font-size: clamp(104px, 30vw, 300px); font-weight: 700; line-height: 1; letter-spacing: -.05em; color: #ffbe4d; font-variant-numeric: tabular-nums; } .party-year b { font-weight: inherit; display: inline-block; }
+.party-year > span { display: inline-block; height: 1em; overflow: hidden; padding: 0 .03em; animation: rise .6s cubic-bezier(.2, .9, .3, 1.15) both; } .party-year > span:nth-child(2) { animation-delay: .06s; } .party-year > span:nth-child(3) { animation-delay: .12s; } .party-year > span:nth-child(4) { animation-delay: .18s; }
+.roll { transform: translateY(-1em); animation: roll .7s cubic-bezier(.6, 0, .2, 1) .85s backwards; } .roll i { display: block; height: 1em; font-style: normal; }
+.party h2 { font-size: clamp(32px, 8.6vw, 76px); font-weight: 640; letter-spacing: -.03em; line-height: 1.12; margin-top: .3em; display: flex; flex-wrap: wrap; justify-content: center; gap: 0 .26em; } .word { display: inline-flex; } .word > span { animation: letter .5s cubic-bezier(.2, .9, .3, 1.3) calc(1.25s + var(--n) * .04s) both; }
+.party-count { font-size: clamp(180px, 56vw, 460px); font-weight: 700; letter-spacing: -.05em; line-height: 1; color: #ffbe4d; font-variant-numeric: tabular-nums; animation: count 1s ease-out both; }
+.party-close { position: absolute; right: 14px; bottom: calc(14px + env(safe-area-inset-bottom)); min-height: 42px; padding: 0 16px; border: 1px solid rgb(255 255 255 / .28); border-radius: 8px; background: rgb(6 29 34 / .55); color: #fff; font-weight: 600; cursor: pointer; }
+@keyframes party-in { from { opacity: 0; } }
+@keyframes rise { from { transform: translateY(60%); opacity: 0; } }
+@keyframes roll { from { transform: translateY(0); } }
+@keyframes letter { from { transform: translateY(.7em) scale(.7); opacity: 0; } }
+@keyframes count { from { transform: scale(1.35); opacity: 0; } 25% { transform: scale(1); opacity: 1; } 80% { opacity: 1; } to { transform: scale(.92); opacity: 0; } }
+.pop { position: fixed; inset: 0; width: 100vw; height: 100dvh; max-width: none; max-height: none; margin: 0; padding: 0; border: 0; background: none; pointer-events: none; }
+
+/* Movement on the way in: short, never in the way of a tap */
+main > :not(.offline, .samplebar) { animation: page .2s ease-out; } @keyframes page { from { opacity: 0; transform: translateY(7px); } }
+.sheet[open]::backdrop { animation: party-in .18s ease-out; }
+.btn:active:not(:disabled) { transform: scale(.98); }
+.count-up { display: inline-block; font-variant-numeric: tabular-nums; }
+.trend .line { animation: draw .7s ease-out; } @keyframes draw { from { stroke-dasharray: 0 4000; } to { stroke-dasharray: 4000 0; } } .trend .fill { animation: party-in .7s ease-out; } .trend .pin { animation: pin .3s ease-out .3s backwards; } @keyframes pin { from { opacity: 0; scale: .6; } }
+.columns button > i, .flow li i { transform-origin: bottom; animation: grow .4s cubic-bezier(.2, .8, .3, 1) backwards; } @keyframes grow { from { transform: scaleY(0); } }
+.hbars u, .path u, .versus div i { transform-origin: left; animation: along .45s cubic-bezier(.2, .8, .3, 1) backwards; } @keyframes along { from { transform: scaleX(0); } }
+.ring circle { animation: ring .6s ease-out; } @keyframes ring { from { stroke-dasharray: 0 264; } }
+[data-motion=off] *, [data-motion=off] *::before, [data-motion=off] *::after, [data-motion=off] ::backdrop { animation: none !important; transition: none !important; }
+@media (prefers-reduced-motion: reduce) { ::backdrop, *::before, *::after { animation: none !important; } }

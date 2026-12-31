@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState, type KeyboardEvent, type PointerEvent, type ReactNode } from 'react';
 import { Icon, type IconName } from './icons';
 import { fromIso } from './store';
+import { Count } from './areas/celebrate-motion';
 
 export const n0 = (n: number) => Math.round(n).toLocaleString('en-IN');
 /** 1,240 stays whole; 40,011 becomes 40K and 1,20,000 becomes 1.2 lakh. */
@@ -85,7 +86,7 @@ export function Columns({ items, format }: { items: Column[]; format: (n: number
   );
 }
 export interface Stat { name: string; value: string; note?: string; icon?: IconName; href?: string }
-export const Stats = ({ items }: { items: Stat[] }) => <dl className={`stats n${items.length}`}>{items.map((x) => <div key={x.name}>{x.icon && <span className="chip"><Icon name={x.icon} /></span>}<dt>{x.href ? <a href={x.href}>{x.name}</a> : x.name}</dt><dd className={x.value === 'Not available' ? 'none' : ''}>{x.value}{x.note && <small>{x.note}</small>}</dd></div>)}</dl>;
+export const Stats = ({ items }: { items: Stat[] }) => <dl className={`stats n${items.length}`}>{items.map((x) => <div key={x.name}>{x.icon && <span className="chip"><Icon name={x.icon} /></span>}<dt>{x.href ? <a href={x.href}>{x.name}</a> : x.name}</dt><dd className={x.value === 'Not available' ? 'none' : ''}><Count>{x.value}</Count>{x.note && <small>{x.note}</small>}</dd></div>)}</dl>;
 
 /** Two columns a month: money in and money out. */
 export function Flow({ items, a, b, format }: { items: { key: string; label: string; a: number; b: number }[]; a: string; b: string; format: (n: number) => string }) {
