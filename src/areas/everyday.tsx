@@ -1,7 +1,7 @@
 // The everyday tools: adding from anywhere, arranging Home, the number on the icon, and how this device looks.
 import { useEffect, useState, type ReactNode } from 'react';
 import { can } from '../../shared/access';
-import { arrange, HOME, type Part } from '../../shared/areas/everyday';
+import { arrange, HOME, QUIET, type Part } from '../../shared/areas/everyday';
 import { useApp } from '../App';
 import { useGet } from '../api';
 import { Icon } from '../icons';
@@ -60,11 +60,11 @@ export function QuietHours() {
 }
 
 // Home, the way this person likes it
-export function useHomeView() { const me = useMe(), v = useItem('homeview', `home-${me?.id ?? ''}`); return { order: arrange(v?.order ?? []), hidden: (v?.hidden ?? []) as string[], id: `home-${me?.id ?? ''}` }; }
+export function useHomeView() { const me = useMe(), v = useItem('homeview', `home-${me?.id ?? ''}`), usual = !v || (!v.order.length && !v.hidden.length); return { order: arrange(v?.order ?? []), hidden: (usual ? QUIET : v.hidden) as string[], id: `home-${me?.id ?? ''}` }; }
 export function ArrangeHome() {
   const [open, setOpen] = useState(false), v = useHomeView(), put = (p: { order?: string[]; hidden?: string[] }) => save('homeview', v.id, { order: v.order, hidden: v.hidden, ...p });
   const move = (i: number, by: number) => { const n: Part[] = [...v.order], [x] = n.splice(i, 1); n.splice(i + by, 0, x); put({ order: n }); };
-  return <><p className="ev-arrange"><button className="btn small quiet" onClick={() => setOpen(true)}>Arrange Home</button></p>{open && <Sheet label="Arrange Home" onClose={() => setOpen(false)} foot={<button className="btn quiet" onClick={() => put({ order: [], hidden: [] })}>Back to the usual</button>}><p className="lead">Only you see it this way. A part with nothing to show stays out of sight.</p>
+  return <><p className="ev-arrange"><button className="btn small quiet" onClick={() => setOpen(true)}>Arrange Home</button></p>{open && <Sheet label="Arrange Home" onClose={() => setOpen(false)} foot={<button className="btn quiet" onClick={() => put({ order: [], hidden: [] })}>Back to the usual</button>}><p className="lead">Tick what you want on Home. Only you see it this way.</p>
     <ul className="ev-parts">{v.order.map((k, i) => { const name = HOME.find((h) => h[0] === k)![1], on = !v.hidden.includes(k); return <li key={k}><label className="agree"><input type="checkbox" checked={on} onChange={() => put({ hidden: on ? [...v.hidden, k] : v.hidden.filter((x) => x !== k) })} /><span>{name}</span></label><div className="actions"><button className="btn small quiet" disabled={!i} aria-label={`Move up: ${name}`} onClick={() => move(i, -1)}>Up</button><button className="btn small quiet" disabled={i === v.order.length - 1} aria-label={`Move down: ${name}`} onClick={() => move(i, 1)}>Down</button></div></li>; })}</ul></Sheet>}</>;
 }
 /** Puts the parts in her order. Wide ones take a row; the ones between them share two columns, and on a phone everything follows one line. */

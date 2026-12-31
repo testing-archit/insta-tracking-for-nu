@@ -51,6 +51,8 @@ export const planFor = (d: string) => { const m = mondayOf(d); return daysIn(m, 
 /** The parts of Home she can move or hide. Wide ones take the whole row; the others sit in two columns. */
 export const HOME = [['numbers', 'Numbers and what’s next', 'wide'], ['stats', 'Totals', 'wide'], ['week', 'This week', 'wide'], ['attention', 'Needs your attention', 'left'], ['capture', 'Capture an idea', 'right'], ['tasks', 'Tasks', 'left'], ['aims', 'Weekly targets', 'right'], ['list', 'My list', 'right'], ['progress', 'In progress', 'left'], ['coming', 'Coming up', 'right'], ['dos', 'Dos and don’ts', 'left']] as const;
 export type Part = (typeof HOME)[number][0];
+/** Off until she asks for them in Arrange Home, so Home stays about today. */
+export const QUIET: Part[] = ['stats', 'week', 'progress', 'coming', 'dos'];
 /** Her order, with anything added since she arranged it put at the end. */
 export function arrange(order: string[]): Part[] { const all = HOME.map((h) => h[0] as Part), mine = [...new Set(order)].filter((k): k is Part => (all as string[]).includes(k)); return [...mine, ...all.filter((k) => !mine.includes(k))]; }
 

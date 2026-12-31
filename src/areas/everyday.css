@@ -21,3 +21,6 @@ main .notice small { display: block; font-weight: 420; font-size: 14px; color: v
 @media (min-width: 900px) { .ev-plus { display: none; } main { padding-bottom: 40px; } .ev-find { display: none; } .ev-dash { margin-bottom: 12px; align-items: start; } .ev-dash.one > *, .ev-dash:has(> .work:not(:has(section))) > .side, .ev-dash:has(> .side:not(:has(section))) > .work { grid-column: 1 / -1 !important; } .ev-dash .ev-part section { margin: 0 0 12px; } .ev-dash .ev-part:last-child section { margin-bottom: 0; } }
 /* On Home, the chart shown before Instagram is connected needs the same gap below it as every other block. */
 .ev-wide > .dash { margin-bottom: 12px; }
+/* Home's two columns: when one has nothing to show, the other spreads over the whole width */
+@media (min-width: 900px) { .ev-dash { display: flex; flex-direction: row; } .ev-dash > .work { flex: 1.4 1 0; min-width: 0; } .ev-dash > .side { flex: 1 1 0; min-width: 0; } .ev-dash > :not(:has(section)) { display: none; }
+  .ev-dash:not(:has(> .work section)) > .side, .ev-dash:not(:has(> .side section)) > .work { display: grid; grid-template-columns: repeat(auto-fit, minmax(280px, 1fr)); gap: 12px; align-items: start; } .ev-dash:not(:has(> .work section)) > .side section, .ev-dash:not(:has(> .side section)) > .work section { margin: 0 !important; } .ev-dash .ev-part:not(:has(section)) { display: none; } }

@@ -16,7 +16,7 @@ import { Tasks } from '../areas/everyday-tasks';
 import { AwayNote, AwaySheet, PlanWeek } from '../areas/everyday-week';
 import { Empty, Hint, SectionHead } from '../parts';
 
-const tabs = (at: string) => <Tabs base="calendar" at={at} items={[['calendar', 'Calendar'], ['week', 'Plan the week'], ['tasks', 'Tasks'], ['grid', 'Profile grid'], ['pipeline', 'Pipeline'], ['filming', 'Filming days'], ['dates', 'Key dates'], ['log', 'Publishing log']]} />;
+const tabs = (at: string) => <Tabs base="calendar" at={at} />;
 export function CalendarPages({ route }: { route: string[] }) { return route[1] === 'grid' ? <GridPage tabs={tabs('grid')} /> : route[1] === 'week' ? <PlanWeek tabs={tabs('week')} /> : route[1] === 'tasks' ? <Tasks tabs={tabs('tasks')} /> : route[1] === 'pipeline' ? <Pipeline /> : route[1] === 'log' ? <Log /> : route[1] === 'filming' ? <FilmingDays tabs={tabs('filming')} /> : route[1] === 'dates' ? <KeyDates tabs={tabs('dates')} /> : <Calendar />; }
 
 function Calendar() {

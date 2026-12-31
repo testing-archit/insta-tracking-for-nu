@@ -16,7 +16,7 @@ import { approveInvoice, gapsIn, HeldBack, InvoiceArea, InvoiceExtras, InvoiceNa
 import { MoneyArea } from '../areas/billing-money';
 import { Empty, Hint, Pair, fail, full, saveFile } from '../parts';
 
-const tabs = (at: string) => <Tabs base="brands" at={at} items={[['deals', 'Deals'], ['invoices', 'Invoices'], ['money', 'Money'], ['rates', 'Rates'], ['contracts', 'Contracts'], ['reports', 'Reports']]} />;
+const tabs = (at: string) => <Tabs base="brands" at={at} />;
 const yearStart = () => { const d = new Date(); return `${d.getMonth() >= 3 ? d.getFullYear() : d.getFullYear() - 1}-04-01`; };
 /** Payments if she split them, otherwise the whole fee. */
 const money = (d: Deal) => (d.pay === 'Barter' ? [] : d.payments.length ? d.payments.map((p) => ({ n: amount(p.amount), due: p.due, paidOn: p.paidOn })) : [{ n: amount(d.fee), due: d.payBy, paidOn: d.stage === 'Paid' ? d.paidOn || today() : '' }]);
@@ -35,7 +35,7 @@ function Deals() {
   };
   return (
     <>
-      <Head action={<button className="btn solid" onClick={() => make('deal')}>New deal</button>}>Deals, deliverables and payments.</Head>{tabs('deals')}
+      <Head action={<button className="btn solid" onClick={() => make('deal')}>New deal</button>}></Head>{tabs('deals')}
       <Stats items={[{ name: 'Owed to you', value: rupees(owed) }, { name: 'Late', value: rupees(late) }, { name: 'Paid since April', value: rupees(earned) }]} />
       {ig?.connected && <div className="bento"><Offer o={ig} posts={results.posts} onCopy={(t) => copy(t, 'Copied')} /></div>}
       <DealWatch />
@@ -78,7 +78,7 @@ export function DealSheet({ id, onClose }: { id: string; onClose: () => void }) 
 }
 function Invoices() {
   const { go, make } = useApp(), all = useAll('invoice').sort((a, b) => b.date.localeCompare(a.date)); useKeepNumbers(all);
-  return <><Head action={<button className="btn solid" onClick={() => make('invoice', startInvoice())}>New invoice</button>}>Check it, save it, send it yourself.</Head>{tabs('invoices')}<InvoiceNav />
+  return <><Head action={<button className="btn solid" onClick={() => make('invoice', startInvoice())}>New invoice</button>}></Head>{tabs('invoices')}<InvoiceNav />
     {all.length ? <ul className="rows">{all.map((i) => <li key={i.id}><button className="row" onClick={() => go(`brands/invoice/${i.id}`)}><span><strong>{i.to.split('\n')[0] || 'No name yet'}{i.sample && <Sample />}</strong><small>Invoice {i.number}</small></span><em>{exact(invoiceSums(i).total)}<small>{i.status}</small></em></button></li>)}</ul> : <Empty>No invoices yet. Open a deal to make one with the details filled in.</Empty>}</>;
 }
 export function InvoiceSheet({ id, onClose }: { id: string; onClose: () => void }) {

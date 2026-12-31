@@ -206,11 +206,17 @@ main section > h2, .panel h2, main section > header h2 { font-size: 17px; font-w
 @media (min-width: 1180px) { .shelf { grid-auto-columns: minmax(0, 190px); } }
 
 @media (max-width: 899px) {
-  /* The title gets the whole first line; the button sits beside the sentence under it */
-  main .head > div:not(.ev-acts), main .head > .ev-acts { display: contents; }
-  main .head h1 { grid-area: 1 / 1; align-self: center; overflow-wrap: anywhere; } main .head .ev-find { grid-area: 1 / 2; justify-self: end; margin-right: -8px; }
-  main .head p { grid-column: 1; grid-row: 2; align-self: center; margin: 0; } main .head p:last-of-type:not(:has(~ *)) { padding-right: 0; } main .head > .ev-acts > :not(.ev-find) { grid-area: 2 / 2; align-self: center; justify-self: end; }
+  main .head > div:not(.ev-acts) { display: contents; } main .head h1 { grid-area: 1 / 1; align-self: center; } main .head > .ev-acts { grid-area: 1 / 2; min-height: 42px; } main .head p { grid-area: 2 / 1 / auto / -1; margin-top: 2px; }
+  main .head + .tabs { justify-content: flex-start; } main .head + .tabs button { position: sticky; right: -16px; padding-inline: 14px 16px; margin-inline-end: -16px; background: var(--night); }
   button.ev-plus { border-radius: 50%; }
   .people th:first-child { width: auto; }
   .pick { padding: 14px 16px; } .pick > p { flex: 1 0 100%; font-size: 14px; } .picked { min-width: 0; }
 }
+
+/* Five places, a few pages each, and a plain list for the rest */
+.tabbar { grid-template-columns: none; grid-auto-flow: column; grid-auto-columns: 1fr; } .sidebar nav a:last-child { margin-top: 0; } .signed[aria-current] { background: #14444d; }
+main .head + .tabs button { padding: 11px 0 12px; border-radius: 0; font-size: 15px; color: #ffbe4d; font-weight: 620; } main .head + .tabs button:hover { color: #ffdc9b; }
+.sheet .all-pages section { margin: 0 0 22px; padding: 0; background: none; } .all-pages h3 { font-size: 13.5px; font-weight: 560; color: var(--soft); margin-bottom: 4px; } .all-pages a { display: block; padding: 11px 0; border-top: 1px solid var(--line); text-decoration: none; } .all-pages strong { display: block; font-size: 16px; font-weight: 620; } .all-pages small { color: var(--soft); font-size: 13.5px; } .all-pages [aria-current] strong { color: var(--accent); } @media (hover: hover) { .all-pages a:hover strong { color: var(--accent); } }
+.my-door { display: grid; place-items: center; width: 40px; height: 40px; border-radius: 50%; background: #ffbe4d; color: #2b1c00; font-size: 14px; font-weight: 660; text-decoration: none; } @media (min-width: 900px) { .my-door { display: none; } .all-pages { columns: 2; column-gap: 28px; } .all-pages section { break-inside: avoid; } }
+/* Opened from the Home Screen the page runs under the clock, whose text is always white: keep that strip dark */
+body:not(:has(.signin))::before { content: ''; position: fixed; inset: 0 0 auto; height: env(safe-area-inset-top); background: var(--night); z-index: 6; } @media (max-width: 899px) { .app main { padding-top: calc(18px + env(safe-area-inset-top)); } } @media print { body::before { display: none; } }

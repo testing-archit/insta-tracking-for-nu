@@ -12,7 +12,7 @@ interface Agent { id: string; name: string; group: 'Plan' | 'Create' | 'Learn' |
 const ICONS: Record<string, IconName> = { planner: 'calendar', scout: 'idea', brands: 'brands', coach: 'insights', comments: 'chat', ask: 'chat', reels: 'content', working: 'trend', feedback: 'heart', dos: 'yes' };
 const GROUPS = [['Plan', 'Plan'], ['Create', 'Create'], ['Learn', 'Learn from your posts'], ['Reply', 'Reply']] as const;
 const NAMES: Record<string, string> = { planner: 'Planner', scout: 'Idea scout', brands: 'Brand manager', coach: 'Results coach', comments: 'Comment helper', ask: 'Ask', reels: 'Reel ideas', working: 'What’s working', feedback: 'Audience feedback', dos: 'Dos and don’ts' };
-const tabs = (at: string) => <Tabs base="agents" at={at} items={[['team', 'Your agents'], ['reports', 'Reports'], ['ask', 'Ask']]} />;
+const tabs = (at: string) => <Tabs base="agents" at={at} />;
 export function Agents({ route }: { route: string[] }) { return route[1] === 'ask' ? <Ask /> : route[1] === 'reports' ? <Reports open={route[2]} /> : <Team />; }
 const day = (d: string) => fromIso(d).toLocaleDateString('en-IN', { weekday: 'short', day: 'numeric', month: 'short' });
 export const useWaiting = () => useAll('suggestion').filter((s) => s.state === 'waiting').sort((a, b) => b.updatedAt - a.updatedAt);

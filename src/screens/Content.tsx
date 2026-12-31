@@ -36,7 +36,7 @@ function Projects() {
   const n = (s: string) => all.filter((p) => p.stage === s).length;
   return (
     <>
-      <Head action={<button className="btn solid" onClick={() => make('project', { stage: 'Planning' })}>New project</button>}>{n('Ready for review') ? `${n('Ready for review')} waiting for your yes.` : 'Everything you’re making, from idea to posted.'}</Head>
+      <Head action={<button className="btn solid" onClick={() => make('project', { stage: 'Planning' })}>New project</button>}>{n('Ready for review') ? `${n('Ready for review')} waiting for your yes.` : ''}</Head>
       {tabs('projects')}
       <div className="filters" role="group" aria-label="Show">{['In progress', ...STAGES].map((s) => <button key={s} aria-pressed={stage === s} onClick={() => setStage(s)}>{s}{s !== 'In progress' && n(s) > 0 && <b>{n(s)}</b>}</button>)}</div>
       {shown.length ? <ul className="cards">{shown.map((p) => { const at = STAGES.indexOf(p.stage); return <li key={p.id}><button className="row" onClick={() => edit('project', p.id)}><span className="steps" aria-hidden="true">{STAGES.map((s, i) => <i key={s} className={i <= at ? 'done' : ''} />)}</span><span><strong>{p.title || 'Untitled'}{p.sample && <Sample />}</strong><small>{p.stage === 'Published' ? 'Posted' : nextStep(p)}</small></span><em><Pill>{p.stage}</Pill><small>{[p.format, p.pillar, p.date && p.stage !== 'Published' && when(p.date)].filter(Boolean).join(', ')}</small></em></button></li>; })}</ul> : <Empty>Nothing here yet. Start a project, or turn one of your ideas into one.</Empty>}

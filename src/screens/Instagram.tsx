@@ -24,8 +24,8 @@ export function Instagram({ route }: { route: string[] }) {
   const check = async () => { setBusy(true); try { await post('/api/instagram/refresh'); toast('Checking Instagram. New things appear here in a moment.'); setTimeout(() => { void o.reload(); setBusy(false); }, 5000); } catch (e) { fail(e); setBusy(false); } };
   return (
     <>
-      <Head action={s?.connected && <button className="btn" disabled={busy} onClick={check}>{busy ? 'Checking…' : 'Check now'}</button>}>{s?.connected ? (s.checked.posts || s.imported ? `New posts come in by themselves. Last checked ${ago(s.checked.posts || s.imported)}.` : 'Your posts are being brought in.') : 'Your profile, posts, comments and messages in one place.'}</Head>
-      <Tabs base="instagram" at={at} items={[['overview', 'Overview'], ['posts', 'Posts'], ...(inbox ? [['comments', 'Comments'], ['messages', 'Messages'], ['mentions', 'Mentions'], ['questions', 'Questions'], ['people', 'Regulars'], ['nice', 'Nice things']] as [string, string][] : [])]} />
+      <Head action={s?.connected && <button className="btn" disabled={busy} onClick={check}>{busy ? 'Checking…' : 'Check now'}</button>}>{s?.connected ? (s.checked.posts || s.imported ? `New posts come in by themselves. Last checked ${ago(s.checked.posts || s.imported)}.` : 'Your posts are being brought in.') : ''}</Head>
+      <Tabs base="instagram" at={at} />
       {o.error && <p className="error" role="alert">{o.error}</p>}
       {s?.problem && <p className="error" role="alert">{s.problem} <a href="#/profile/settings">Open settings</a></p>}
       {s?.resting && <p className="lead">Instagram has asked the app to slow down, so checks are paused for up to an hour.</p>}

@@ -3,7 +3,7 @@ import { ACCESS, can, type Access, type Me, type Role } from '../../shared/acces
 import { Head, initials } from '../App';
 import { del, post, useGet } from '../api';
 import { ago, useMe } from '../store';
-import { Choice, copy, Field, Sheet, Switch, toast } from '../ui';
+import { Choice, copy, Field, Sheet, Switch, toast, Tabs } from '../ui';
 import { Icon } from '../icons';
 import { Hint, count, fail } from '../parts';
 
@@ -34,7 +34,7 @@ export function Team() {
     try { const { link, ...team } = await post<Team & { link: string }>('/api/team', form); setData(team); setMade({ link, person: { name: form.name.trim(), email: form.email.trim() } }); setForm(blank); } catch (err) { setWrong((err as Error).message); }
     setBusy(false);
   };
-  return <><Head>Who can open the studio, and what they can do in it.</Head>
+  return <><Head>Who can open the studio, and what they can do in it.</Head><Tabs base="team" at="" />
     {error && <p className="error" role="alert">{error}</p>}
     <div className="bento team">
       <section className="panel s8"><header><h2>People</h2><span className="aside">{count(people.length, 'person', 'people')}{waiting > 0 && `, ${waiting} still to join`}</span></header>

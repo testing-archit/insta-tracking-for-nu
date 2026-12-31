@@ -16,7 +16,7 @@ export function Practice({ tabs, tool = '' }: { tabs: ReactNode; tool?: string }
   for (let d = days.has(today()) ? today() : addDays(today(), -1); days.has(d); d = addDays(d, -1)) streak++;
   return (
     <>
-      <Head>{total ? `${count(total, 'minute')} of practice this week${streak > 1 ? `, ${streak} days in a row` : ''}.` : 'Tanpura, pitch check and a practice log.'}</Head>{tabs}<ToolNav at={at === 'cooldown' ? 'warmup' : at} /><Sounding at={at} />{!at && <RestNudge />}{at !== 'warmup' && at !== 'cooldown' && <LongSession />}
+      <Head>{total ? `${count(total, 'minute')} of practice this week${streak > 1 ? `, ${streak} days in a row` : ''}.` : ''}</Head>{tabs}<ToolNav at={at === 'cooldown' ? 'warmup' : at} /><Sounding at={at} />{!at && <RestNudge />}{at !== 'warmup' && at !== 'cooldown' && <LongSession />}
       {Tool ? <Tool /> : <><SingToday />
       <div className="cols even"><section className="tanpura"><h2>Tanpura</h2><button className="btn solid big" onClick={() => (s.playing ? stopTanpura() : startTanpura())}>{s.playing ? 'Stop tanpura' : 'Start tanpura'}</button>
         <Pair><Select label="Your Sa" value={s.sa} onChange={(sa) => { setSound({ sa }); savePrefs({ sa }); }} options={PITCHES.map((p) => [p, p])} /><div className="field"><label htmlFor="vol">Volume</label><input id="vol" type="range" min="0" max="1" step="0.02" value={s.volume} onChange={(e) => setSound({ volume: +e.target.value })} /></div></Pair>

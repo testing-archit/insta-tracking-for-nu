@@ -20,10 +20,9 @@ import { DeletedPage, Devices, SafetyPage, TwoStep } from '../areas/safety';
 import { Empty, Hint, Pair, count, fail } from '../parts';
 
 const pages = (me: Me | null) => ([['kit', 'Media kit', can(me, 'money')], ['links', 'Link page', can(me, 'money')], ['firsts', 'Firsts', !!me?.owner], ['voice', 'My voice', true], ['account', 'Your account', true], ['settings', 'Settings', can(me, 'admin')], ['safety', 'Safety', can(me, 'admin')], ['deleted', 'Recently deleted', true]] as [string, string, boolean][]).filter((x) => x[2]).map(([a, b]): [string, string] => [a, b]);
-function ProfileTabs({ at }: { at: string }) { return <Tabs base="profile" at={at} items={pages(useMe())} />; }
-const tabs = (at: string) => <ProfileTabs at={at} />;
+const tabs = (at: string) => <Tabs base="profile" at={at} />;
 export function Profile({ route }: { route: string[] }) {
-  const open = pages(useMe()).map((x) => x[0]), at = open.includes(route[1]) ? route[1] : open.includes('kit') ? 'kit' : 'account';
+  const open = pages(useMe()).map((x) => x[0]), at = open.includes(route[1]) ? route[1] : 'account';
   if (at === 'links') return <><Head>One page for your songs, gigs and links.</Head>{tabs('links')}<LinkPageScreen /></>;
   if (at === 'firsts') return <><Head>The first time for everything.</Head>{tabs('firsts')}<FirstsPage /></>;
   if (at === 'safety') return <SafetyPage tabs={tabs('safety')} />; if (at === 'deleted') return <DeletedPage tabs={tabs('deleted')} />;
@@ -73,7 +72,7 @@ const RESULT: Record<string, string> = { none: 'No Instagram account was shared.
 function Settings({ result }: { result?: string }) {
   const prefs = usePrefs(), [erase, setErase] = useState<string | null>(null);
   const run = async (f: () => Promise<unknown>) => { try { await f(); } catch (e) { fail(e); } };
-  return <><Head>Connections, spending and your data.</Head>{tabs('settings')}{result && RESULT[result] && <p className="offline" role="status">{RESULT[result]}</p>}
+  return <><Head></Head>{tabs('settings')}{result && RESULT[result] && <p className="offline" role="status">{RESULT[result]}</p>}
     <div className="settings"><Instagram /><Reminders /><CalendarLink /><Spending />
     <section><h2>Your data</h2><p className="lead">Everything here is yours. Take a copy whenever you like.</p><div className="actions"><a className="btn" href="/api/export">Download my writing and records</a><a className="btn" href="/api/export?files">Download everything with files</a></div>
       <Hint>A backup of your writing is made every night and kept for 14 days. Recordings aren’t in it, so keep your originals. <a href="#/profile/safety">Backups and safety</a></Hint>
@@ -84,7 +83,7 @@ function AccountPage() {
   const me = useMe(), letter = useLetter(), prefs = usePrefs(), unsent = useUnsent(), [reading, setReading] = useState(false), [current, setCurrent] = useState(''), [next, setNext] = useState('');
   const run = async (f: () => Promise<unknown>) => { try { await f(); } catch (e) { fail(e); } };
   if (!me) return null;
-  return <><Head>How you sign in.</Head>{tabs('account')}<div className="settings">
+  return <><Head></Head>{tabs('account')}<div className="settings">
     <section><h2>You</h2><div className="person big"><i aria-hidden="true" className={me.role}>{initials(me.name)}</i><span><b>{me.name}</b><small>{me.email}</small><small>{me.role === 'admin' ? 'Admin' : 'Team member'}</small></span></div>
       {letter && prefs.letterOpened && (reading ? <Letter text={letter} onClose={() => setReading(false)} /> : <p><button className="btn" onClick={() => setReading(true)}>Read your letter again</button></p>)}<OldLetters />
       <div className="actions"><button className="btn" disabled={unsent > 0} onClick={() => run(async () => { await sync(); await post('/api/logout'); forget(); location.href = '/'; })}>Sign out</button></div>{unsent > 0 && <Hint>You can sign out once your latest changes have synced.</Hint>}

@@ -93,7 +93,7 @@ async function drag(from: string, to: string) {
 const tools = { p, ctx, dir, local, url, ok, shot, watch, open, field, press, settle, day, item, items, posts, wrote, fresh };
 const parts: Record<string, () => Promise<void>> = {
   async offline() {
-    const heads = [['home', /Good |Home/], ['content', 'Content'], ['calendar', 'Calendar'], ['music', 'Music'], ['agents', 'Agents'], ['brands', 'Brands'], ['insights', 'Insights'], ['team', 'Team'], ['profile', 'Profile']] as const;
+    const heads = [['home', /Good |Home/], ['content', 'Create'], ['calendar', 'Create'], ['music', 'Music'], ['agents', 'You'], ['brands', 'Brands'], ['insights', 'Instagram'], ['team', 'You'], ['profile', 'You']] as const;
     await p.evaluate(() => navigator.serviceWorker.ready); await p.waitForFunction(async () => { const c = (await caches.keys())[0]; return !!c && !!(await (await caches.open(c)).match('/')); });
     await p.reload(); await p.waitForSelector('main h1');
     await ctx.setOffline(true); await p.reload(); await p.waitForSelector('main h1'); ok('the studio opens with no connection', true);
@@ -104,7 +104,7 @@ const parts: Record<string, () => Promise<void>> = {
     await cut.route('**/_next/static/**', (r) => { if (stop) { held++; return r.abort(); } return r.continue(); });
     await c.goto(`${local}/#/home`); await c.waitForSelector('main h1'); stop = true; await c.evaluate(() => { location.hash = '#/team'; });
     const again = c.getByRole('button', { name: 'Try again' }); await again.waitFor(); ok('a section that can’t be fetched says so, and the menu still works', held > 0 && (await c.locator('.tabbar').isVisible()));
-    stop = false; await again.click(); await c.waitForSelector('main h1'); ok('trying again opens it', (await c.locator('main h1').first().innerText()) === 'Team'); await cut.close();
+    stop = false; await again.click(); await c.waitForSelector('main h1'); ok('trying again opens it', (await c.locator('main h1').first().innerText()) === 'You'); await cut.close();
   },
   async firstday() {
     const main = () => p.locator('main').innerText(), sync = (changes: object[]) => p.evaluate((c) => fetch('/api/sync', { method: 'POST', headers: { 'Content-Type': 'application/json', 'x-avni': '1' }, body: JSON.stringify({ since: 0, changes: c }) }).then(() => {}), changes);
@@ -290,7 +290,7 @@ const parts: Record<string, () => Promise<void>> = {
     const link = await p.locator('#link').inputValue(); ok('an invite link is made', /#invite=/.test(link)); ok('they show as still to join', await p.getByText('1 still to join').isVisible()); await p.waitForTimeout(300); await shot('team', true);
     await open('brands/deals'); await press('New deal'); await field('Brand').fill('Quiet brand'); await press('Done'); await settle();
     const c2 = await browser.newContext(desktop), q = await c2.newPage(); watch(q); await q.goto(link); await q.waitForSelector('#new-password'); await shot2(q, 'team-welcome'); await q.fill('#new-password', 'editor-pass'); await q.click('text=Save and open the studio'); await q.waitForSelector('.sidebar');
-    const nav = () => q.locator('.sidebar nav').innerText(); ok('a member sees no brands, agents or team', !/Brands|Agents|Team/.test(await nav()) && /Content/.test(await nav())); ok('greeted by their own name', /Editor/.test(await q.locator('h1').innerText()));
+    const nav = () => q.locator('.sidebar nav').innerText(); ok('a member sees no brands, agents or team', !/Brands|Agents|Team/.test(await nav()) && /Create/.test(await nav())); ok('greeted by their own name', /Editor/.test(await q.locator('h1').innerText()));
     await q.waitForTimeout(900); const kept = () => q.evaluate(() => localStorage.getItem('avni-data') ?? ''); ok('the deal never reaches their device', !/Quiet brand/.test(await kept())); await shot2(q, 'team-member-home');
     for (const r of ['brands/deals', 'team', 'profile/settings', 'agents/ask', 'instagram/messages', 'calendar/calendar', 'music/requests', 'insights/results', 'profile/voice', 'content/projects']) { await open(r, q); await q.waitForTimeout(150); ok(`${r} shows no deal`, !/Quiet brand/.test(await q.locator('main').innerText())); }
     await open('team'); await p.getByRole('button', { name: 'Change Editor One' }).click(); await p.locator('.sheet').getByRole('switch', { name: /Brands and money/ }).click(); await p.waitForTimeout(300); await shot('team-person'); await press('Done');
@@ -316,7 +316,7 @@ const parts: Record<string, () => Promise<void>> = {
     await open('agents/reports/dos'); await press('Run'); await p.waitForSelector('.findings li', { timeout: 10_000 }); await p.locator('.findings summary').first().click(); await p.waitForTimeout(300);
     ok('a report shows her real numbers as evidence', /Posted \d.*views/.test(await p.locator('.findings').innerText())); await shot('agents-report', true);
     const before = (await items('todo')).length; await p.locator('.findings .good').getByRole('button', { name: 'Add to my list' }).first().click(); await p.waitForTimeout(200); ok('a do can go on her list', (await items('todo')).length === before + 1);
-    await open('home'); ok('Home shows the dos and don’ts', (await p.locator('.brief-dos li').count()) >= 2);
+    await open('home'); ok('Home keeps the dos and don’ts out of the way', !(await p.locator('.brief-dos').count())); await press('Arrange Home'); await p.locator('.sheet').getByRole('checkbox', { name: 'Dos and don’ts' }).check(); await press('Done'); ok('and shows them once asked', (await p.locator('.brief-dos li').count()) >= 2);
     await open('agents/ask'); await field('Your question').fill('What should I film?'); await p.keyboard.press('Enter'); await p.waitForSelector('.talk .agent .proposals > li', { timeout: 15_000 }); ok('Ask answers with suggestions', /Suggested reply/.test(await p.locator('.talk').innerText())); await p.waitForTimeout(400); await shot('agents-ask');
     await open('home'); ok('Home says suggestions are waiting', await p.getByText(/suggestions? from your agents/).isVisible()); await shot('agents-home', true);
     await open('agents/ask'); ok('the conversation is still there', (await p.locator('.talk .her').count()) === 1);

@@ -1,9 +1,10 @@
+import { placeOf, placesFor, type Page } from './places';
 import { ShareFile } from './areas/everyday-share';
 import { useEffect, useId, useRef, useState, type ReactNode } from 'react';
 import type { Check } from '../shared/constants';
 import { askAi, del, mb, post, upload, useFiles, type FileRow } from './api';
 import { Field } from './fields';
-import { newId, restore } from './store';
+import { newId, restore, useMe } from './store';
 import { Empty, Hint, fail } from './parts';
 
 export { Field };
@@ -95,7 +96,14 @@ export function Prompter({ title, text, onClose }: { title: string; text: string
   );
 }
 
-export const Tabs = ({ at, items, base }: { at: string; items: [string, string][]; base: string }) => <nav className="tabs" aria-label="In this section" ref={(n) => { const on = n?.querySelector<HTMLElement>('[aria-current]'); if (n && on) n.scrollLeft = on.offsetLeft - 60; }}>{items.map(([k, n]) => <a key={k} href={`#/${base}/${k}`} aria-current={at === k ? 'page' : undefined}>{n}</a>)}</nav>;
+export function Tabs({ at, base }: { at: string; base: string }) {
+  const me = useMe(), [all, setAll] = useState(false), key = base === 'team' ? 'team/' : `${base}/${at}`, whole = placeOf([base, at]), place = placesFor(me).find((p) => p.key === whole.key);
+  useEffect(() => { const f = () => setAll(false); addEventListener('hashchange', f); return () => removeEventListener('hashchange', f); }, []);
+  if (!place) return null;
+  const here = place.more.flatMap(([, xs]) => xs).find(([k]) => k === key), to = (k: string) => `#/${k.replace(/\/$/, '')}`, tab = ([k, n]: Page) => <a key={k} href={to(k)} aria-current={k === key ? 'page' : undefined}>{n}</a>;
+  return <><nav className="tabs" aria-label="In this section" ref={(n) => { const on = n?.querySelector<HTMLElement>('[aria-current]'); if (n && on) n.scrollLeft = on.offsetLeft - 60; }}>{here && tab(here)}{place.main.map(tab)}{place.more.length > 0 && <button type="button" aria-haspopup="dialog" onClick={() => setAll(true)}>More</button>}</nav>
+    {all && <Sheet label={`More in ${place.name}`} onClose={() => setAll(false)}><nav className="all-pages" aria-label="More pages">{place.more.map(([g, xs]) => <section key={g}><h3>{g}</h3><ul>{xs.map(([k, n, note]) => <li key={k}><a href={to(k)} aria-current={k === key ? 'page' : undefined} onClick={() => setAll(false)}><strong>{n}</strong><small>{note}</small></a></li>)}</ul></section>)}</nav></Sheet>}</>;
+}
 /** A small coloured label for where something stands. */
 export const Pill = ({ children }: { children: string }) => <span className={`pill p-${children.toLowerCase().replace(/ /g, '-')}`}>{children}</span>;
 export const Sample = () => <>{' '}<b className="sample">Sample</b></>;

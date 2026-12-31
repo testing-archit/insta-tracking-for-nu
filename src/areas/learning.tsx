@@ -16,19 +16,7 @@ import type { Card } from './learning-recap';
 import { Empty, Hint, Pair, count, full, n1 } from '../parts';
 
 
-const GROUPS: [string, [string, string][]][] = [
-  ['Results', [['results', 'All posts'], ['side', 'Side by side'], ['remake', 'Worth remaking']]],
-  ['What works', [['songs', 'Songs and moods'], ['length', 'Length and watching']]],
-  ['Timing', [['pace', 'First 24 hours'], ['times', 'Best times']]],
-  ['Followers', [['followers', 'Chart and notes'], ['collabs', 'Collabs'], ['goal', 'Goal']]],
-  ['In review', [['review', 'Month and year'], ['memo', 'Weekly memo']]],
-  ['Experiments', [['experiments', 'Experiments']]],
-  ['Creators', [['creators', 'Creators']]],
-];
-export function insightTabs(at: string) {
-  const mine = GROUPS.find(([, xs]) => xs.some(([k]) => k === at)) ?? GROUPS[0];
-  return <><Tabs base="insights" at={mine[1][0][0]} items={GROUPS.map(([name, xs]) => [xs[0][0], name])} />{mine[1].length > 1 && <nav className="subtabs" aria-label={mine[0]}>{mine[1].map(([k, n]) => <a key={k} href={`#/insights/${k}`} aria-current={at === k ? 'page' : undefined}>{n}</a>)}</nav>}</>;
-}
+export const insightTabs = (at: string) => <Tabs base="insights" at={at} />;
 const thumb = (p: Post) => (p.igMediaId ? `/api/instagram/thumb/${p.igMediaId}` : undefined), hide = (e: React.SyntheticEvent<HTMLImageElement>) => { e.currentTarget.style.display = 'none'; };
 const show: Record<Measure, (n: number) => string> = { views: brief, shareRate: n1, saveRate: n1, watchShare: (n) => `${Math.round(n)}%` };
 export function useRich() {

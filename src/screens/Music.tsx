@@ -16,7 +16,7 @@ import { safeUrl } from './Content';
 import { SongPermissions, stagePage } from '../areas/stage';
 import { Empty, Hint, Pair } from '../parts';
 
-const tabs = (at: string) => <Tabs base="music" at={at} items={[['songs', 'Songs'], ['recordings', 'Recordings'], ['practice', 'Practice'], ['originals', 'Your songs'], ['setlists', 'Setlists'], ['gigs', 'Gigs'], ['releases', 'Releases'], ['range', 'Range'], ['requests', 'Requests']]} />;
+const tabs = (at: string) => <Tabs base="music" at={at} />;
 export function Music({ route }: { route: string[] }) {
   if (route[1] === 'take') return <TakePage id={route[2]} />;
   if (route[1] === 'recordings') return <Recordings />;
@@ -33,7 +33,7 @@ function Songs() {
   const shown = songs.filter((s) => stage === 'All' || s.stage === stage).sort((a, b) => a.title.localeCompare(b.title));
   return (
     <>
-      <Head action={<button className="btn solid" onClick={() => make('song')}>New song</button>}>Songs, credits and permissions.</Head>{tabs('songs')}
+      <Head action={<button className="btn solid" onClick={() => make('song')}>New song</button>}></Head>{tabs('songs')}
       <SingToday />
       <div className="filters" role="group" aria-label="Show">{['All', ...SONG_STAGES].map((s) => <button key={s} aria-pressed={stage === s} onClick={() => setStage(s)}>{s}</button>)}</div>
       {shown.length ? <ul className="rows">{shown.map((s) => <li key={s.id}><button className="row" onClick={() => edit('song', s.id)}><span><strong>{s.title || 'Untitled song'}{s.sample && <Sample />}</strong><small>{[s.artist, s.mood].filter(Boolean).join(', ') || s.stage}</small></span><em>{s.sa && `Sa is ${s.sa}`}<small>{s.rights === 'Allowed' ? 'Permission noted' : s.rights === 'Not checked' ? 'Rights not checked' : s.rights}</small></em></button></li>)}</ul> : <Empty>{songs.length ? 'No songs match. Try another filter.' : 'Add the first song. The one you always end up humming is a good start.'}</Empty>}
@@ -73,7 +73,7 @@ function Recordings() {
   const list = data?.files.filter((f) => f.type === 'audio' || f.type === 'video') ?? [];
   return (
     <>
-      <Head>Every take, transcribed and searchable.</Head>{tabs('recordings')}
+      <Head></Head>{tabs('recordings')}
       <div className="actions"><Upload solid accept="video/*,audio/*" label="Upload a recording" onDone={(f) => { if (getPrefs().samples === 'on') clearSamples(); save('take', `take-${f.id}`, { fileId: f.id, title: f.name.replace(/\.\w+$/, ''), owned: true }); toast('Uploaded. It will be written out shortly.'); void reload(); }} /><Recorder label="Record now" onDone={(f) => { if (getPrefs().samples === 'on') clearSamples(); save('take', `take-${f.id}`, { fileId: f.id, title: f.name.replace(/\.\w+$/, ''), owned: true }); void reload(); }} />{list.length > 1 && <a className="btn" href="#/music/compare">Compare two takes</a>}</div>
       <Hint>Upload only what you recorded or are allowed to use.{data && data.used > 0 && ` ${mb(data.used)} of ${mb(data.max)} used.`}</Hint>
       {error && <p className="error">{error}</p>}

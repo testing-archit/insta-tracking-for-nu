@@ -7,8 +7,8 @@ export const pages: string[] = [];
 export async function checks({ p, ctx, ok, shot, open, press, watch, local, settle, items }: Tools) {
   const party = (q = p) => q.locator('.party'), gone = (q = p) => party(q).waitFor({ state: 'detached', timeout: 3000 });
   /** Sets the page's clock, lets things play by themselves, and starts afresh. */
-  const at = async (when: string, q: Page = p) => { await q.goto(`${local}/#/home`); await q.evaluate((w) => { sessionStorage.setItem('at', String(Date.parse(w) - Date.now())); localStorage.removeItem('avni-newyear'); }, when); await q.reload(); await q.waitForSelector('.head'); };
-  const clock = () => { const d = Number(sessionStorage.getItem('at') ?? NaN); if (d === d) { (window as any).avniNow = () => Date.now() + d; (window as any).avniCelebrate = true; } };
+  const at = async (when: string, q: Page = p) => { await q.goto(`${local}/#/home`); /* the new page forgets it has played: the old one can still note it on its way out */ await q.evaluate((w) => { sessionStorage.setItem('at', String(Date.parse(w) - Date.now())); sessionStorage.setItem('first', '1'); }, when); await q.reload(); await q.waitForSelector('.head'); };
+  const clock = () => { const d = Number(sessionStorage.getItem('at') ?? NaN); if (sessionStorage.getItem('first')) { sessionStorage.removeItem('first'); localStorage.removeItem('avni-newyear'); } if (d === d) { (window as any).avniNow = () => Date.now() + d; (window as any).avniCelebrate = true; } };
   const rate = (q = p) => q.evaluate(() => new Promise<{ fps: number; worst: number }>((r) => { const t: number[] = []; const f = (x: number) => { t.push(x); if (x - t[0] < 3000) requestAnimationFrame(f); else { const g = t.slice(1).map((v, i) => v - t[i]).sort((a, b) => a - b); r({ fps: Math.round(g.length / ((t.at(-1)! - t[0]) / 1000)), worst: Math.round(g[Math.floor(g.length * 0.95)]) }); } }; requestAnimationFrame(f); }));
   await ctx.addInitScript(clock);
 

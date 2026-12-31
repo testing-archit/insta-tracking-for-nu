@@ -41,7 +41,7 @@ export async function checks({ p, ctx, ok, open, press, field, settle, shot, day
   await seed([{ id: 'ev-late', kind: 'project', title: 'Monsoon medley', caption: 'Rain on the terrace', date: day(-3), stage: 'Planning' }, { id: 'ev-ok', kind: 'project', title: 'Approved duet', date: day(4), time: '19:00', stage: 'Scheduled' }, { id: 'ev-soon', kind: 'project', title: 'Lullaby', date: day(3), shootDate: day(2), stage: 'Planning' }, { id: 'ev-deal', kind: 'deal', brand: 'Quiet Tea Co', stage: 'Agreed', due: day(3) }, { id: 'ev-idea', kind: 'idea', title: 'Harmony with my mother', status: 'New' }]);
 
   // One search over everything
-  await press('Search everything'); const q = p.getByRole('searchbox', { name: 'Search everything' }); await q.fill('monsoon'); await p.waitForTimeout(400); ok('search finds a project by its name', /Monsoon medley/.test(await sheet.innerText())); await shot('ev-search-phone');
+  await p.keyboard.press('Escape'); await open('home'); await press('Search everything'); const q = p.getByRole('searchbox', { name: 'Search everything' }); await q.fill('monsoon'); await p.waitForTimeout(400); ok('search finds a project by its name', /Monsoon medley/.test(await sheet.innerText())); await shot('ev-search-phone');
   await q.fill('terrace rain'); ok('and by words in its caption, in any order', /Monsoon medley/.test(await sheet.innerText())); await q.fill('quiet tea'); ok('and a brand', /Brand deals/.test(await sheet.innerText())); await q.fill('zzzz'); ok('and says when there is nothing', /Nothing here matches/.test(await sheet.innerText()));
   await ctx.setOffline(true); await q.fill('harmony'); await p.waitForTimeout(400); ok('it works without a connection', /Harmony with my mother/.test(await sheet.innerText())); await ctx.setOffline(false);
   await q.fill('monsoon'); await q.press('Enter'); await p.waitForTimeout(300); ok('Enter opens the first one', (await p.evaluate(() => location.hash)).includes('ev-late'));
@@ -68,9 +68,12 @@ export async function checks({ p, ctx, ok, open, press, field, settle, shot, day
   await open('home'); await p.waitForTimeout(500); ok('the comment shows on Home as new', /Cut the medley/.test(await p.locator('.ev-home-tasks').innerText()));
 
   // Home, arranged
-  await press('Arrange Home'); await p.waitForTimeout(300); await shot('ev-arrange-phone'); await sheet.getByRole('checkbox', { name: 'My list' }).uncheck(); await press('Move up: This week'); await press('Done'); await settle();
+  await press('Arrange Home'); await p.waitForTimeout(300); await shot('ev-arrange-phone'); await sheet.getByRole('checkbox', { name: 'My list' }).uncheck(); await sheet.getByRole('checkbox', { name: 'This week' }).check(); await sheet.getByRole('checkbox', { name: 'Totals' }).check(); await press('Move up: This week'); await press('Done'); await settle();
   const home = await main(); ok('a part she hides is gone, and the order is hers', !/Buy tanpura strings/.test(home) && home.indexOf('This week') < home.indexOf('Posted this week')); await p.reload(); await p.waitForSelector('.tabbar'); await p.waitForTimeout(600); ok('and it stays that way', !/Buy tanpura strings/.test(await main()));
-  await press('Arrange Home'); await press('Back to the usual'); await press('Done');
+  await press('Arrange Home'); await press('Back to the usual'); await press('Done'); await p.waitForTimeout(200); ok('Back to the usual is the short Home again', !/Posted this week/.test(await main()) && /Buy tanpura strings/.test(await main()));
+  // Five places, and everything else one tap away
+  ok('the bar holds five places', (await p.locator('.tabbar a').count()) === 5); await open('music/songs'); await p.locator('.tabs').getByRole('button', { name: 'More' }).click(); await p.waitForTimeout(350); await shot('ev-more-phone'); await sheet.getByRole('link', { name: /^Setlists/ }).click(); await p.waitForTimeout(300); ok('More opens a page, closes itself and keeps the page in the tabs', (await p.evaluate(() => location.hash)) === '#/music/setlists' && !(await sheet.count()) && /Setlists/.test(await p.locator('.tabs [aria-current]').innerText()));
+  await open('home');
 
   // Sharing a file, the icon's number and the lock screen
   await p.evaluate(() => { const w = window as any; w.shared = []; w.badge = -1; Object.defineProperty(navigator, 'canShare', { configurable: true, value: () => true }); Object.defineProperty(navigator, 'share', { configurable: true, value: async (d: ShareData) => { w.shared.push(d.files![0].name); } }); });

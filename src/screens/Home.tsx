@@ -9,7 +9,7 @@ import { Icon } from '../icons';
 import { useReport, useWaiting } from './Agents';
 import { useResults } from './Insights';
 import { ConnectCard } from '../instagram';
-import { Answer, Formats, Hero, Latest, Moved, Online, Places, Small, useOverview, Watchers } from './Pulse';
+import { Answer, Formats, Hero, Latest, Places, Small, useOverview, Watchers } from './Pulse';
 import { KEY_DATES } from '../../shared/dates';
 import { quiet, workload } from '../../shared/grow';
 import { Welcome } from './Welcome';
@@ -56,7 +56,7 @@ export function Home() {
   const welcome = me?.owner && (!letter || prefs.letterOpened) && !reading && <Welcome />;
   return (
     <>
-      <Head title={`${greeting()}, ${me?.name.split(' ')[0] ?? ''}`} action={<button className="btn solid" onClick={() => make('project', { stage: 'Planning' })}>New project</button>}>{long(now)}</Head>
+      <Head title={`${greeting()}, ${me?.name.split(' ')[0] ?? ''}`}>{long(now)}</Head>
       <NewYear />
       {reading ? <Letter text={letter} onClose={() => { setReading(false); savePrefs({ letterOpened: true }); }} /> : letter && !prefs.letterOpened && <section className="notice"><p>There’s a letter for you.</p><button className="btn solid" onClick={() => setReading(true)}>Open it</button></section>}
       {!prefs.igLater && can(me, 'admin') && <ConnectCard onLater={() => { savePrefs({ igLater: true }); toast('You can connect any time from Profile, Settings'); }} />}
@@ -66,7 +66,7 @@ export function Home() {
       {stuck && <section className="notice stuck"><p>Instagram hasn’t sent new numbers since {asOf}.<small>Everything else works. You can add a post’s numbers from a screenshot meanwhile.</small></p><div className="actions"><button className="btn solid" onClick={() => go('insights/results/add')}>Add from a screenshot</button>{can(me, 'admin') && <button className="btn quiet" onClick={() => go('profile/settings')}>See why</button>}</div></section>}
       <AwayNote /><PlanNudge />
       <Laid parts={{
-        numbers: live ? <div className="bento"><Hero o={ig!} posts={mine} /><section className="panel up-next s4">{upNext}{ig!.can.comments && can(me, 'inbox') && <Answer />}</section><Small o={ig!} /><Latest posts={mine} n={8} span={8} /><Moved o={ig!} /><Watchers o={ig!} span={3} /><Formats o={ig!} span={3} /><Online o={ig!} span={3} /><Places o={ig!} by="city" title="Cities" span={3} /></div> : <div className="dash"><section className="views"><SectionHead title="Views on recent posts"><button className="btn small quiet" onClick={() => go('insights/results')}>Open insights</button></SectionHead>
+        numbers: live ? <div className="bento"><Hero o={ig!} posts={mine} /><section className="panel up-next s4">{upNext}{ig!.can.comments && can(me, 'inbox') && <Answer />}</section><Latest posts={mine} n={10} span={12} /></div> : <div className="dash"><section className="views"><SectionHead title="Views on recent posts"><button className="btn small quiet" onClick={() => go('insights/results')}>Open insights</button></SectionHead>
           {viewed.length ? <><Columns format={(n) => n.toLocaleString('en-IN')} items={viewed.map((p) => ({ key: p.key, label: dm(p.date), value: p.metrics.views!, tip: `${p.title}: ${p.metrics.views!.toLocaleString('en-IN')} views`, onOpen: () => (p.projectId ? edit('project', p.projectId) : go('insights/results')) }))} />{results.sample && <Hint>Sample numbers, made up.</Hint>}</> : <Empty>Post something and add its views, or connect Instagram, to see a chart here.</Empty>}</section><section className="up-next">{upNext}</section></div>,
         stats: <Stats items={[
         { name: 'Posted this week', value: String(posts.filter((e) => e.type === 'posted').length), note: posts.some((e) => e.type === 'post') ? `${posts.filter((e) => e.type === 'post').length} more planned` : 'nothing else planned', icon: 'sent', href: '#/calendar/calendar' },
@@ -87,7 +87,7 @@ export function Home() {
         </form></section>,
         tasks: <HomeTasks />,
         aims: <HomeAims />,
-        list: <section><h2>My list</h2>
+        list: todo.length > 0 && <section><h2>My list</h2>
           {todo.length ? <ul className="rows todo">{todo.map((t) => <li key={t.id}><label className={t.done ? 'done' : ''}><input type="checkbox" checked={t.done} onChange={(e) => save('todo', t.id, { done: e.target.checked })} /><span>{t.title}{t.date && !t.done && <small className={t.date < now ? 'late' : ''}>{when(t.date)}</small>}</span></label><button className="btn small quiet" aria-label={`Delete ${t.title}`} onClick={() => { remove(t.id); undoable(t.id, 'Deleted'); }}>Delete</button></li>)}</ul> : <Empty>Nothing on your list.</Empty>}</section>,
         progress: <section><SectionHead title="In progress"><button className="btn small quiet" onClick={() => go('content/projects')}>See all</button></SectionHead>
           {drafts.length ? <ul className="rows">{drafts.map((p) => <li key={p.id}><button className="row" onClick={() => edit('project', p.id)}><span><strong>{p.title || 'Untitled'}{p.sample && <Sample />}</strong><small>{nextStep(p)}</small></span><em><Pill>{p.stage}</Pill></em></button></li>)}</ul> : <Empty>Nothing in progress. Start a project, or turn an idea into one.</Empty>}</section>,

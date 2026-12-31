@@ -1,6 +1,6 @@
 // One search over everything on this device. It only knows what this person’s device holds, so it can’t show what they may not see.
 import { useEffect, useMemo, useRef, useState, type KeyboardEvent } from 'react';
-import { can } from '../../shared/access';
+import { placesFor } from '../places';
 import { useApp } from '../App';
 import { get } from '../api';
 import { useResults } from '../screens/Insights';
@@ -35,13 +35,6 @@ const SOURCES: Source[] = [
   { kind: 'shootday', group: 'Filming days', title: (x) => (x.place ? `Filming at ${x.place}` : 'Filming day'), text: (x) => [(x.items ?? []).map((i: X) => `${i.place} ${i.outfit}`).join(' ')], note: (x) => day(x.date), open: () => 'calendar/filming' },
   { kind: 'report', group: 'Reports', title: (x) => x.note, text: (x) => [(x.sections ?? []).flatMap((s: X) => s.items.map((i: X) => i.text)).join(' ')], note: (x) => day(x.day), open: (x) => `agents/reports/${x.agent}` },
 ];
-const PAGES: [name: string, path: string, need?: 'money' | 'inbox' | 'agents' | 'admin'][] = [
-  ['Projects', 'content/projects'], ['Ideas', 'content/ideas'], ['Openings', 'content/hooks'], ['Templates', 'content/templates'], ['Moodboards', 'content/boards'], ['Carousels', 'content/carousels'], ['Story plans', 'content/stories'], ['Collabs', 'content/collabs'],
-  ['Calendar', 'calendar/calendar'], ['Plan the week', 'calendar/week'], ['Tasks', 'calendar/tasks'], ['Pipeline', 'calendar/pipeline'], ['Filming days', 'calendar/filming'], ['Key dates and festivals', 'calendar/dates'], ['Publishing log', 'calendar/log'],
-  ['Songs', 'music/songs'], ['Recordings', 'music/recordings'], ['Practice and tanpura', 'music/practice'], ['Vocal range', 'music/range'], ['Setlists', 'music/setlists'], ['Song requests', 'music/requests'], ['Instagram overview', 'instagram'], ['Instagram posts', 'instagram/posts'], ['Comments', 'instagram/comments', 'inbox'], ['Messages', 'instagram/messages', 'inbox'],
-  ['Results', 'insights/results'], ['Best times', 'insights/times'], ['Worth remaking', 'insights/remake'], ['Goal', 'insights/goal'], ['Experiments', 'insights/experiments'], ['Weekly memo', 'insights/memo'], ['Deals', 'brands/deals', 'money'], ['Invoices', 'brands/invoices', 'money'], ['Money and expenses', 'brands/money', 'money'], ['Rates', 'brands/rates', 'money'], ['Contracts', 'brands/contracts', 'money'], ['Media kit', 'profile/kit', 'money'],
-  ['Agents', 'agents/team', 'agents'], ['Ask', 'agents/ask', 'agents'], ['Team', 'team', 'admin'], ['My voice', 'profile/voice'], ['Your account and dark mode', 'profile/account'], ['Settings, reminders and quiet hours', 'profile/settings', 'admin'],
-];
 const plain = (s: string) => s.normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase();
 /** Every word has to be there. A title that starts with it comes first, then titles that hold it, then the rest. */
 export function score(want: string[], title: string, text: string) { const t = plain(title), all = `${t} ${plain(text)}`; return !want.every((w) => all.includes(w)) ? 0 : t.startsWith(want.join(' ')) ? 4 : want.every((w) => t.includes(w)) ? 3 : 1; }
@@ -53,7 +46,7 @@ export function Search({ onClose }: { onClose: () => void }) {
   useEffect(() => { setHeard([]); if (words.length < 3) return; let on = true; const t = setTimeout(() => void get(`/api/transcripts?q=${encodeURIComponent(q.trim())}`).then((r) => { if (on) setHeard(r); }).catch(() => {}), 250); return () => { on = false; clearTimeout(t); }; }, [words]);
   const hits = useMemo(() => {
     const out: Hit[] = []; if (!words) return out;
-    for (const [name, path, need] of PAGES) { const r = (!need || can(me, need)) && score(want, name, ''); if (r) out.push({ key: path, group: 'Go to', title: name, note: '', rank: r, go: () => go(path) }); }
+    for (const p of placesFor(me)) for (const [path, title, note] of [...p.main, ...p.more.flatMap(([, xs]) => xs)]) { const r = score(want, title, `${note} ${p.name}`); if (r) out.push({ key: path, group: 'Go to', title, note, rank: r, go: () => go(path.replace(/\/$/, '')) }); }
     for (const s of SOURCES) for (const x of list(s.kind) as X[]) { const title = s.title(x) || 'Untitled', text = s.text(x).filter(Boolean).join(' · '), rank = score(want, title, text); if (rank) out.push({ key: x.id, group: s.group, title, note: [x.sample && 'Sample', s.note?.(x), rank === 1 ? around(text, want.find((w) => !plain(title).includes(w)) ?? want[0]) : ''].filter(Boolean).join('. '), rank, go: () => (typeof s.open === 'function' ? go(s.open(x)) : edit(s.open[0] as 'idea', x.id)) }); }
     for (const p of posts) if (p.igMediaId && !p.projectId) { const rank = score(want, p.title, ''); if (rank) out.push({ key: p.key, group: 'Instagram posts', title: p.title, note: [day(p.date), p.metrics.views === undefined ? '' : `${p.metrics.views.toLocaleString('en-IN')} views`].filter(Boolean).join(', '), rank, go: () => go(`instagram/posts/${p.igMediaId}`) }); }
     return out;

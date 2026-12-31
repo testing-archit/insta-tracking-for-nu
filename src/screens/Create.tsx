@@ -12,8 +12,7 @@ import { FrameStrip, PlainFrame } from '../areas/posting';
 import { useResults } from './Insights';
 import { Empty, Hint, Pair, count, fail, n0, useBusy } from '../parts';
 
-const TABS: [string, string][] = [['projects', 'Projects'], ['ideas', 'Ideas'], ['hooks', 'Openings'], ['templates', 'Templates'], ['boards', 'Moodboards'], ['carousels', 'Carousels'], ['stories', 'Stories'], ['collabs', 'Collabs'], ['hashtags', 'Hashtags']];
-export const contentTabs = (at: string) => <Tabs base="content" at={at} items={TABS} />;
+export const contentTabs = (at: string) => <Tabs base="content" at={at} />;
 
 const projectsList = (all: Project[]): [string, string][] => [['', 'None'], ...all.map((p): [string, string] => [p.id, p.title || 'Untitled'])];
 /** Waits for a server job, and gives back what it found. */
