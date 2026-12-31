@@ -40,14 +40,21 @@ export function eventsOf(projects: Project[], deals: Item<'deal'>[], more?: Extr
   }
   return out.sort((a, b) => a.date.localeCompare(b.date) || a.time.localeCompare(b.time));
 }
-export function nextStep(p: Project): string {
-  if (!p.hook && !p.script) return 'Write the opening';
-  if (!p.script && p.format === 'Reel') return 'Write the script';
-  if (!p.shots.length && ['Idea', 'Planning'].includes(p.stage)) return 'List the shots';
-  if (['Idea', 'Planning'].includes(p.stage) && !p.shootDate) return 'Pick a shoot day';
-  if (p.shots.some((x) => !x.done) && ['Planning', 'Ready to shoot'].includes(p.stage)) return `Film ${p.shots.filter((x) => !x.done).length} more shots`;
-  if (!p.fileIds.length && !p.finalIds.length) return 'Add your footage';
-  if (!p.finalIds.length) return 'Finish the edit';
-  if (!p.caption) return 'Write the caption';
-  return p.stage === 'Scheduled' ? 'Ready to go' : 'Review and approve';
+export const PHASES = ['Idea', 'Film', 'Edit', 'Post'] as const;
+export type Phase = (typeof PHASES)[number];
+/** Where a project is and the one thing it needs. Her own stage counts, and so does work already there: footage means it was filmed. */
+export function stepOf(p: Project): { phase: Phase; todo: string } {
+  const left = p.shots.filter((x) => !x.done).length, stage = STAGES.indexOf(p.stage);
+  // Files that came along from an idea are references, not footage.
+  const at = p.finalIds.length ? 3 : Math.max(stage <= 1 ? 0 : Math.min(stage - 1, 3), p.fileIds.length && !left && (!p.ideaId || p.shots.length) ? 2 : 0);
+  if (p.stage === 'Published') return { phase: 'Post', todo: 'Posted' };
+  if (at === 0) { if (!p.hook && !p.script) return { phase: 'Idea', todo: 'Write the opening' }; if (!p.script && p.format === 'Reel') return { phase: 'Idea', todo: 'Write the script' }; }
+  if (at <= 1) {
+    if (!p.shots.length && at === 0) return { phase: 'Film', todo: 'List the shots' };
+    if (!p.shootDate && at === 0) return { phase: 'Film', todo: 'Pick a shoot day' };
+    return { phase: 'Film', todo: left ? `Film ${left} more ${left === 1 ? 'shot' : 'shots'}` : 'Add your footage' };
+  }
+  if (!p.finalIds.length) return { phase: 'Edit', todo: p.fileIds.length ? 'Finish the edit' : 'Add your footage' };
+  return { phase: 'Post', todo: !p.caption ? 'Write the caption' : p.stage === 'Scheduled' ? 'Ready to go' : 'Review and approve' };
 }
+export const nextStep = (p: Project): string => stepOf(p).todo;

@@ -32,6 +32,12 @@ export function Sheet({ label, onClose, children, foot, cancel }: { label: strin
   useEffect(() => {
     const d = ref.current!;
     if (!d.open) d.showModal();
+    // On a phone, pulling the top of the panel down closes it, like any app.
+    const top = d.querySelector('header')!; let y0 = 0, t0 = 0, by = 0;
+    const down = (e: TouchEvent) => { y0 = e.touches[0].clientY; t0 = e.timeStamp; by = 0; d.style.transition = 'none'; };
+    const move = (e: TouchEvent) => { by = Math.max(0, e.touches[0].clientY - y0); if (by) { e.preventDefault(); d.style.translate = `0 ${by}px`; } };
+    const up = (e: TouchEvent) => { d.style.transition = ''; if (by > 110 || (by > 40 && by / (e.timeStamp - t0) > 0.6)) { d.style.translate = '0 100%'; setTimeout(() => done.current(), matchMedia('(prefers-reduced-motion: reduce)').matches ? 0 : 160); } else d.style.translate = ''; };
+    top.addEventListener('touchstart', down, { passive: true }); top.addEventListener('touchmove', move, { passive: false }); top.addEventListener('touchend', up); top.addEventListener('touchcancel', up);
     return () => d.close();
   }, []);
   return (

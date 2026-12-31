@@ -222,3 +222,51 @@ main .head + .tabs button { padding: 11px 0 12px; border-radius: 0; font-size: 1
 body:not(:has(.signin))::before { content: ''; position: fixed; inset: 0 0 auto; height: env(safe-area-inset-top); background: var(--night); z-index: 6; } @media (max-width: 899px) { .app main { padding-top: calc(18px + env(safe-area-inset-top)); } } @media print { body::before { display: none; } }
 /* Waiting comments: on the corner of the icon, so the tab keeps its place */
 .tabbar .count { position: absolute; top: 5px; left: calc(50% + 6px); min-width: 18px; height: 18px; margin: 0; padding: 0 5px; border-radius: 9px; background: #ffbe4d; color: #2b1c00; font-size: 11.5px; font-weight: 700; line-height: 18px; text-align: center; box-shadow: 0 0 0 2px var(--night); }
+
+/* A project's picture. Without one, its opening line is set like the words on a reel's cover. */
+.pic-cover { position: relative; display: grid; align-items: end; aspect-ratio: 4 / 5; border-radius: 12px; overflow: hidden; background: #14505a; color: #fff; container-type: inline-size; }
+.pic-cover.tone1 { background: #0c6d68; } .pic-cover.tone2 { background: #b4531f; } .pic-cover.tone3 { background: #5a3d74; }
+.pic-cover b { padding: 9cqw; font-size: clamp(12px, 14cqw, 30px); font-weight: 700; line-height: 1.12; letter-spacing: -.03em; overflow: hidden; display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 5; overflow-wrap: anywhere; }
+.pic-cover img { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; } .pic-cover img[hidden] { display: none; }
+::view-transition-group(.cover-move) { animation-duration: .28s; animation-timing-function: cubic-bezier(.3, .9, .3, 1); } ::view-transition-old(.cover-move), ::view-transition-new(.cover-move) { height: 100%; object-fit: cover; }
+@media (prefers-reduced-motion: reduce) { ::view-transition-group(*), ::view-transition-old(*), ::view-transition-new(*) { animation: none !important; } }
+
+/* The one thing to do next */
+main .now-card { display: flex; align-items: center; gap: 16px; padding: 16px; margin-bottom: 12px; } .now-card .pic-cover { width: 96px; flex: none; } .now-card h2 { font-size: 23px; line-height: 1.15; letter-spacing: -.028em; font-weight: 680; overflow-wrap: anywhere; margin: 0; }
+.now-card > div { min-width: 0; } .now-card p { color: var(--soft); margin: 5px 0 13px; overflow-wrap: anywhere; } .now-card .btn.solid { background: #ffbe4d; border-color: #ffbe4d; color: #2b1c00; } .welcome ~ .now-card { display: none; }
+@media (min-width: 900px) { main .now-card { padding: 20px; gap: 22px; } .now-card h2 { font-size: 28px; } }
+
+/* What a chart shows, before the chart */
+.reads { font-size: 16px; font-weight: 560; line-height: 1.38; letter-spacing: -.01em; margin: -4px 0 14px; max-width: 46ch; } .hero .reads { margin: 0; padding: 18px 18px 6px; font-size: 18px; max-width: 60ch; }
+main .learnt { display: flex; align-items: center; justify-content: space-between; gap: 14px 20px; flex-wrap: wrap; grid-column: 1 / -1; } .learnt > div { flex: 1 1 260px; } .learnt h2 { font-size: 19px; line-height: 1.28; letter-spacing: -.02em; margin: 0; max-width: 34ch; } .learnt p { color: var(--soft); font-size: 14px; margin-top: 5px; }
+
+/* Projects as a wall of covers */
+.wall { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 20px 12px; margin-top: 4px; } .wall li { min-width: 0; } .wall button { display: block; width: 100%; padding: 0; border: 0; background: none; text-align: left; cursor: pointer; } .wall-pic { display: block; position: relative; }
+.wall em { position: absolute; top: 8px; right: 8px; padding: 3px 9px; border-radius: 7px; background: #ffbe4d; color: #2b1c00; font-style: normal; font-size: 13px; font-weight: 640; } .wall strong { display: block; margin-top: 9px; font-size: 16px; font-weight: 640; line-height: 1.25; overflow-wrap: anywhere; } .wall small { display: block; color: var(--soft); font-size: 14px; margin-top: 2px; }
+.wall-at { display: grid; grid-template-columns: repeat(4, 1fr); gap: 3px; margin-top: 8px; } .wall-at u { height: 4px; border-radius: 2px; background: var(--groove); } .wall-at .done { background: var(--c1); } .wall-at .now { background: #ffbe4d; }
+@media (min-width: 700px) { .wall { grid-template-columns: repeat(auto-fill, minmax(190px, 1fr)); gap: 26px 18px; } }
+
+/* A project, one step at a time */
+.project-top { display: grid; grid-template-columns: 84px minmax(0, 1fr); gap: 4px 16px; align-items: center; margin-bottom: 16px; } .project-top .back { grid-column: 1 / -1; justify-self: start; } .project-top .next { margin: 2px 0 0; } .project-top .next b { font-weight: 640; color: var(--ink); }
+.psteps { scroll-margin-top: calc(12px + env(safe-area-inset-top)); display: grid; grid-template-columns: minmax(0, 1fr); gap: 8px; } main .pstep { padding: 0; margin: 0; } .pstep > h2 { margin: 0; } .pstep h2 button { display: flex; align-items: center; gap: 14px; width: 100%; min-height: 64px; padding: 10px 16px; border: 0; background: none; color: inherit; font: inherit; text-align: left; cursor: pointer; } .pstep h2 span { min-width: 0; font-size: 17px; font-weight: 640; }
+.pstep h2 small { display: block; margin: 0; font-size: 14px; font-weight: 420; color: var(--soft); letter-spacing: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; } .pstep h2 i { flex: none; display: grid; place-items: center; width: 30px; height: 30px; border-radius: 50%; background: var(--well); font-style: normal; font-size: 15px; } .pstep h2 svg { width: 17px; height: 17px; }
+.pstep.ticked h2 i { background: var(--c1); color: #fff; } .pstep.on h2 i { background: #ffbe4d; color: #2b1c00; } .pstep-in { padding: 6px 16px 18px; } .pstep-in section { padding: 0; margin: 0 0 18px; background: none; } .pstep-in .extras > h2 { display: none; } .pstep-in h3 { margin: 18px 0 8px; } .onward { margin-top: 20px; } .onward .btn { width: 100%; min-height: 48px; }
+@media (min-width: 900px) { .project-top { grid-template-columns: 112px minmax(0, 1fr); } .psteps { grid-template-columns: 270px minmax(0, 1fr); grid-template-rows: repeat(5, auto) 1fr; gap: 6px 18px; align-items: start; } main .pstep { display: contents; } .pstep > h2 { grid-column: 1; border-radius: 12px; } .pstep.on > h2 { background: var(--card); } .pstep-in { grid-column: 2; grid-row: 1 / -1; background: var(--card); border-radius: 14px; padding: 22px 24px; } .psteps:not(:has(.pstep-in)) { grid-template-columns: minmax(0, 1fr); } .onward .btn { width: auto; } }
+
+/* Folded extras */
+.more-part { border-top: 1px solid var(--line); margin-top: 16px; } .more-part > button { display: flex; flex-direction: column; justify-content: center; position: relative; width: 100%; min-height: 58px; padding: 10px 34px 10px 0; border: 0; background: none; color: inherit; font: inherit; text-align: left; cursor: pointer; } .more-part > button b { font-weight: 620; } .more-part > button small { color: var(--soft); font-size: 14px; }
+.more-part > button::after { content: ''; position: absolute; right: 8px; top: calc(50% - 6px); width: 8px; height: 8px; border: solid var(--soft); border-width: 0 2px 2px 0; transform: rotate(45deg); } .more-part > button[aria-expanded=true]::after { transform: rotate(225deg); top: calc(50% - 2px); } .more-part > div { padding: 6px 0 4px; }
+
+/* Nothing here yet: what goes here, what one looks like, and the way to start */
+.starter { max-width: 460px; padding: 6px 0; } main > .starter { margin-top: 10px; } .starter > p { font-size: 17px; line-height: 1.42; margin-bottom: 16px; } .starter-eg { padding: 13px 16px; margin-bottom: 16px; border: 1.5px dashed var(--edge); border-radius: 12px; } .starter-eg small { display: block; font-size: 13px; color: var(--soft); margin-bottom: 5px; } .starter-eg strong { display: block; font-weight: 620; } .starter-eg span { color: var(--soft); font-size: 14.5px; }
+
+/* Panels: pull down to close on a phone, and one main button */
+@media (max-width: 899px) { .sheet { transition: translate .16s ease-out; } .sheet header { position: relative; touch-action: none; padding-top: 18px; } .sheet header::before { content: ''; position: absolute; top: 7px; left: calc(50% - 18px); width: 36px; height: 4px; border-radius: 2px; background: var(--edge); } }
+.sheet-in:has(> footer .btn.solid) > header .btn.solid { background: none; border-color: transparent; box-shadow: none; color: var(--accent); }
+/* Messages at the bottom never block what's behind them */
+.toast { pointer-events: none; } .toast button { pointer-events: auto; }
+/* A project's top wears the same dark band as every other screen */
+main .project-top { background: var(--night); box-shadow: 0 0 0 100vmax var(--night); clip-path: inset(-100vmax -100vmax 0); color: #fff; padding: 0 0 18px; margin-bottom: 14px; animation: none; } main:has(.project-top), main:has(.project-top) > .project { animation: none; }
+.project-top .back, .project-top .next { color: #a9c3c5; } .project-top .back:hover { color: #fff; } .project-top .next b { color: #fff; } .project-top .title { color: #fff; } .project-top .title::placeholder { color: #86a5a8; } .project-top .title:focus { box-shadow: 0 2px 0 #ffbe4d; } .project-top :focus-visible { outline-color: #ffbe4d; } .project-top .sample { color: #cfe2e1; border-color: #4b7a82; background: none; }
+main > :has(~ .project) { position: relative; z-index: 1; } main:has(.project-top) > .samplebar { background: #14444d; color: #bcd2d3; } main:has(.project-top) > .samplebar .btn { color: #fff; }
+.up-next > .section-head { padding: 10px 10px 0; } .up-next > .empty { padding: 4px 10px 14px; }

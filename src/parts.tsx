@@ -7,7 +7,13 @@ export { addDays, count, dm, fromIso, full, iso, long, n0, n1, today, when } fro
 /** Says what went wrong, in the server's own words. */
 export const fail = (e: unknown) => toast((e as Error).message);
 /** What shows where a list has nothing in it yet. */
-export const Empty = ({ children }: { children: ReactNode }) => <p className="empty">{children}</p>;
+export const Empty = ({ children, eg, act }: { children: ReactNode; /** What one could look like: a title and a line under it. */ eg?: [string, string]; act?: [string, () => void] }) => !eg && !act ? <p className="empty">{children}</p>
+  : <div className="starter"><p>{children}</p>{eg && <div className="starter-eg"><small>For example</small><strong>{eg[0]}</strong><span>{eg[1]}</span></div>}{act && <button className="btn solid" onClick={act[1]}>{act[0]}</button>}</div>;
+/** Things most people can leave alone, folded away until asked for. */
+export function More({ title, note, open = false, children }: { title: string; note?: string; open?: boolean; children: ReactNode }) {
+  const [on, set] = useState(open);
+  return <div className="more-part"><button type="button" aria-expanded={on} onClick={() => set(!on)}><b>{title}</b>{note && <small>{note}</small>}</button>{on && <div>{children}</div>}</div>;
+}
 /** The quiet line under something that explains it. */
 export const Hint = ({ children }: { children: ReactNode }) => <p className="hint">{children}</p>;
 /** Two fields side by side where there's room. */

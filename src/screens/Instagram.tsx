@@ -14,6 +14,7 @@ import { finish } from './Create';
 import { TagSheet, useResults } from './Insights';
 import { Messages } from './Messages';
 import { Ages, Formats, Funnel, Hero, Hold, Latest, Library, Moved, Online, Places, Season, Small, Stories, useOverview, Watchers, Weekdays, type Overview } from './Pulse';
+import { Learnt as LearntFrom } from './Now';
 import { Empty, Hint, SectionHead, dm, fail, n1, useBusy, count } from '../parts';
 
 const NONE = 'Not available';
@@ -53,6 +54,7 @@ function Home({ o }: { o: Overview }) {
   return <div className="bento">
     <Hero o={o} posts={posts} />
     <section className="panel me s4">{p.picture && <img src="/api/instagram/picture" alt="" />}<h2>{p.name || `@${o.account!.username}`}</h2><p>@{o.account!.username}</p>{p.bio && <p className="bio">{p.bio}</p>}{p.website && /^https?:/.test(p.website) && <a href={p.website} target="_blank" rel="noreferrer">{p.website.replace(/^https?:\/\//, '')}</a>}<dl>{([['Followers', p.followers], ['Following', p.following], ['Posts', p.posts]] as const).map(([n, v]) => <div key={n}><dt>{n}</dt><dd>{v === null ? NONE : n1(v)}</dd></div>)}</dl>{(s.now.website_clicks !== undefined || s.now.profile_links_taps !== undefined) && <p className="taps">{[s.now.profile_links_taps !== undefined && `${n1(s.now.profile_links_taps)} taps on your email and contact buttons`, s.now.website_clicks !== undefined && `${n1(s.now.website_clicks)} on your link`].filter(Boolean).join(', ')} in 28 days.</p>}</section>
+    <LearntFrom posts={posts} />
     <Small o={o} />
     <Watchers o={o} /><Formats o={o} /><Moved o={o} />
     <Funnel o={o} /><Online o={o} />

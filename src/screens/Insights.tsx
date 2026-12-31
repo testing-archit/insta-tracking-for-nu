@@ -7,6 +7,7 @@ import { create, flush, remove, save, sync, today, useAll, useItem, when, type E
 import { Bars, Columns, Stats } from '../charts';
 import { Hold, Library, Panel } from './Pulse';
 import { ReadNumbers } from './Numbers';
+import { Learnt } from './Now';
 import { insightTabs, LEARNING, MarkFields, RecapNotice, SharePanel, withLength } from '../areas/learning';
 import { rateNow, shareRate, watchShare } from '../../shared/areas/learning-sums';
 import { Choice, Field, Sample, Select, Sheet, undoable } from '../ui';
@@ -31,7 +32,7 @@ function Results({ add }: { add: boolean }) {
     <>
       <Head action={<button className="btn solid" onClick={() => setAdding(true)}>Add from a screenshot</button>}>{r.posts.length ? `What ${count(r.posts.length, 'post')} can tell you.` : 'See what works, and what to try next.'}</Head>{tabs('results')}
       {r.sample && <p className="lead"><b>Sample numbers.</b> These posts are made up to show how this works.</p>}{r.error && <p className="error">{r.error}</p>}
-      {!r.sample && <RecapNotice posts={r.posts} />}{have.length > 0 && <Stats items={[...(rate.now === undefined ? [] : [{ name: 'Shares per 1,000 views', value: n1(rate.now), note: `middle of your last ${rate.n}` }]), ...(['views', 'reach', 'likes', 'comments', 'saves', 'shares'] as const).filter((x) => have.includes(x)).map((x) => { const v = r.posts.map((p) => p.metrics[x]).filter((n) => n !== undefined); return { name: `Typical ${METRIC_NAMES[x].toLowerCase()}`, value: n1(median(v)), note: `middle of ${count(v.length, 'post')}` }; })].slice(0, 6)} />}
+      {!r.sample && <RecapNotice posts={r.posts} />}<Learnt posts={r.posts} />{have.length > 0 && <Stats items={[...(rate.now === undefined ? [] : [{ name: 'Shares per 1,000 views', value: n1(rate.now), note: `middle of your last ${rate.n}` }]), ...(['views', 'reach', 'likes', 'comments', 'saves', 'shares'] as const).filter((x) => have.includes(x)).map((x) => { const v = r.posts.map((p) => p.metrics[x]).filter((n) => n !== undefined); return { name: `Typical ${METRIC_NAMES[x].toLowerCase()}`, value: n1(median(v)), note: `middle of ${count(v.length, 'post')}` }; })].slice(0, 6)} />}
       {!r.sample && <div className="bento"><SharePanel posts={r.posts} /><Library posts={r.posts} /><Hold posts={r.posts} span={12} />{useful.slice(0, 3).map((d, _i, a) => { const g = split(d); return <Panel key={d} span={12 / a.length} title={`${METRIC_NAMES[m]} by ${d.toLowerCase()}`} aside={<span className="aside">Middle post</span>}><Bars rows={g.map((x) => ({ name: x.name, value: x.median, note: `${x.posts.length} posts` }))} /></Panel>; })}</div>}
       {have.length > 0 ? <div className="cols even"><section><h2>Compare</h2>
         <Pair><Select label="Compare by" value={dim} onChange={(v) => setDim(v as Dimension)} options={Object.keys(DIMENSIONS).map((d) => [d, d])} /><Select label="Look at" value={m} onChange={(v) => setMetric(v as Metric)} options={have.map((x) => [x, METRIC_NAMES[x]])} /></Pair>

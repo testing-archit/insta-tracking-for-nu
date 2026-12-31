@@ -33,10 +33,10 @@ function Songs() {
   const shown = songs.filter((s) => stage === 'All' || s.stage === stage).sort((a, b) => a.title.localeCompare(b.title));
   return (
     <>
-      <Head action={<button className="btn solid" onClick={() => make('song')}>New song</button>}></Head>{tabs('songs')}
+      <Head action={songs.length > 0 && <button className="btn solid" onClick={() => make('song')}>New song</button>}></Head>{tabs('songs')}
       <SingToday />
-      <div className="filters" role="group" aria-label="Show">{['All', ...SONG_STAGES].map((s) => <button key={s} aria-pressed={stage === s} onClick={() => setStage(s)}>{s}</button>)}</div>
-      {shown.length ? <ul className="rows">{shown.map((s) => <li key={s.id}><button className="row" onClick={() => edit('song', s.id)}><span><strong>{s.title || 'Untitled song'}{s.sample && <Sample />}</strong><small>{[s.artist, s.mood].filter(Boolean).join(', ') || s.stage}</small></span><em>{s.sa && `Sa is ${s.sa}`}<small>{s.rights === 'Allowed' ? 'Permission noted' : s.rights === 'Not checked' ? 'Rights not checked' : s.rights}</small></em></button></li>)}</ul> : <Empty>{songs.length ? 'No songs match. Try another filter.' : 'Add the first song. The one you always end up humming is a good start.'}</Empty>}
+      {songs.length > 0 && <div className="filters" role="group" aria-label="Show">{['All', ...SONG_STAGES].map((s) => <button key={s} aria-pressed={stage === s} onClick={() => setStage(s)}>{s}</button>)}</div>}
+      {shown.length ? <ul className="rows">{shown.map((s) => <li key={s.id}><button className="row" onClick={() => edit('song', s.id)}><span><strong>{s.title || 'Untitled song'}{s.sample && <Sample />}</strong><small>{[s.artist, s.mood].filter(Boolean).join(', ') || s.stage}</small></span><em>{s.sa && `Sa is ${s.sa}`}<small>{s.rights === 'Allowed' ? 'Permission noted' : s.rights === 'Not checked' ? 'Rights not checked' : s.rights}</small></em></button></li>)}</ul> : songs.length ? <Empty>No songs match. Try another filter.</Empty> : <Empty eg={['Lag Ja Gale', 'Ready to sing, Sa is C#']} act={['New song', () => make('song')]}>Keep every song you sing here, with your key and how well you know it.</Empty>}
     </>
   );
 }

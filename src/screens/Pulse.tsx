@@ -1,6 +1,7 @@
 // Panels made from Instagram's own numbers. Home and the Instagram page arrange the same ones differently.
 import { useState, type ReactNode } from 'react';
 import { median, type Post } from '../../shared/results';
+import { bestDay, bringsMost, overTime, whoWatches } from '../../shared/say';
 import { CoveredText } from '../areas/fans';
 import { useApp } from '../App';
 import { useGet } from '../api';
@@ -20,7 +21,7 @@ export interface Overview extends Ig {
   stats: { at: number; from: string; to: string; now: Record<string, number>; before: Record<string, number>; reach: Day[]; gained: Day[]; audience: Groups; engaged?: Groups; reached?: Groups; people?: { age: string; gender: string; value: number }[]; by?: Partial<Record<'viewsFormat' | 'viewsWho' | 'reachWho' | 'actsFormat' | 'actsWho', Row[]>>; moved?: { followed: number; left: number } | null; online?: { hours: number[]; days: number } | null } | null;
 }
 export const useOverview = () => useGet<Overview>('/api/instagram/overview', () => 60_000);
-export const Panel = ({ title, aside, children, span = 4, tone = '' }: { title?: ReactNode; aside?: ReactNode; children: ReactNode; span?: number; tone?: string }) => <section className={`panel s${span} ${tone}`}>{(title || aside) && <header><h2>{title}</h2>{aside}</header>}{children}</section>;
+export const Panel = ({ title, say, aside, children, span = 4, tone = '' }: { title?: ReactNode; /** What the chart shows, in a sentence. */ say?: string; aside?: ReactNode; children: ReactNode; span?: number; tone?: string }) => <section className={`panel s${span} ${tone}`}>{(title || aside) && <header><h2>{title}</h2>{aside}</header>}{say && <p className="reads">{say}</p>}{children}</section>;
 const line = (o: Overview, key: string, days: number): Day[] => o.daily.filter((d) => typeof d[key] === 'number').slice(-days).map((d) => ({ day: d.day, value: d[key] }));
 const picks = (posts: Post[]): Pin[] => posts.filter((p) => p.igMediaId && p.date).map((p) => ({ id: p.igMediaId, day: p.date, title: p.title, views: p.metrics.views }));
 const Off = ({ children }: { children: ReactNode }) => <p className="missing">{children}</p>;
@@ -29,7 +30,9 @@ const LINES: [string, string][] = [['views', 'Views'], ['reach', 'Accounts reach
 /** The big picture: pick a number, see it over time with the posts that moved it. */
 export function Hero({ o, posts, more }: { o: Overview; posts: Post[]; more?: ReactNode }) {
   const [key, setKey] = useState('views'), [days, setDays] = useState(28), { go } = useApp(), s = o.stats, rows = line(o, key, days), name = LINES.find(([k]) => k === key)![1], has = (k: string) => (k === 'followers' ? o.profile?.followers != null : s?.now[k] !== undefined), f = line(o, 'followers', 29);
+  const since = rows.at(-28)?.day ?? '', best = key === 'views' ? posts.filter((p) => p.igMediaId && p.date >= since && p.metrics.views).sort((a, b) => b.metrics.views! - a.metrics.views!)[0]?.title : undefined, reads = key === 'followers' ? overTime(name, f.at(-1)?.value, f[0]?.value) : overTime(name, s?.now[key], s?.before[key], best);
   return <section className="panel hero s8">
+    {reads && <p className="reads">{reads}</p>}
     <div className="hero-tabs" role="tablist" aria-label="Number to show">{LINES.map(([k, n]) => !has(k) ? <button key={k} role="tab" aria-selected={false} disabled><span>{n}</span><em>Not available</em></button> : <button key={k} role="tab" aria-selected={k === key} onClick={() => setKey(k)}><span>{n}</span><b><Count>{k === 'followers' ? n0(o.profile!.followers!) : brief(s!.now[k])}</Count></b>{k === 'followers' ? <Delta now={f.at(-1)?.value} before={f[0]?.value} /> : <Delta now={s!.now[k]} before={s!.before[k]} />}</button>)}</div>
     {rows.length > 1 ? <Trend key={`${key}${days}`} rows={rows} name={name} pins={key === 'followers' ? [] : picks(posts)} height={264} onPin={(p) => go(`instagram/posts/${p.id}`)} /> : <Off>{key === 'followers' ? 'Instagram hasn’t sent daily follower counts yet.' : 'The daily numbers are still coming in. This takes a few minutes the first time.'}</Off>}
     <footer><span>{key === 'followers' ? <>Total followers each day. <a href="#/insights/followers">See it with your notes</a></> : `${name} each day. The pictures are your posts, on the day they went up.`}</span><div className="seg" role="group" aria-label="How far back">{[28, 90].map((d) => <button key={d} aria-pressed={days === d} onClick={() => setDays(d)}>{d} days</button>)}</div>{more}</footer></section>;
@@ -37,8 +40,8 @@ export function Hero({ o, posts, more }: { o: Overview; posts: Post[]; more?: Re
 const WHO: Record<string, [string, number]> = { NON_FOLLOWER: ['New people', 2], FOLLOWER: ['Followers', 1], UNKNOWN: ['Not known', 5] }, FORMAT: Record<string, [string, number]> = { REEL: ['Reels', 1], REELS: ['Reels', 1], POST: ['Photos', 2], FEED: ['Photos', 2], CAROUSEL_CONTAINER: ['Carousels', 4], STORY: ['Stories', 3], AD: ['Ads', 5], IGTV: ['Videos', 5], LIVE: ['Live', 5] };
 const parts = (rows: Row[] | undefined, names: Record<string, [string, number]>) => (rows ?? []).map((r) => ({ name: names[r.name]?.[0] ?? r.name, value: r.value, tone: names[r.name]?.[1] ?? 5 }));
 const share = (rows: Row[] | undefined, name: string) => { const t = (rows ?? []).reduce((n, r) => n + r.value, 0); return t ? Math.round(((rows!.find((r) => r.name === name)?.value ?? 0) / t) * 100) : 0; };
-export function Watchers({ o, span = 4 }: { o: Overview; span?: number }) { const v = o.stats?.by?.viewsWho; return <Panel title="Who’s watching" span={span}>{v?.length ? <Ring parts={parts(v, WHO)} big={`${share(v, 'NON_FOLLOWER')}%`} small="new people" /> : <Off>Instagram hasn’t split views by followers yet.</Off>}</Panel>; }
-export function Formats({ o, span = 4 }: { o: Overview; span?: number }) { const v = o.stats?.by?.viewsFormat, lead = parts(v, FORMAT)[0]; return <Panel title="Where views come from" span={span}>{v?.length ? <Ring parts={parts(v, FORMAT)} big={`${share(v, v[0].name)}%`} small={lead.name.toLowerCase()} /> : <Off>Instagram hasn’t split views by format yet.</Off>}</Panel>; }
+export function Watchers({ o, span = 4 }: { o: Overview; span?: number }) { const v = o.stats?.by?.viewsWho; return <Panel title="Who’s watching" say={whoWatches(v ?? [])} span={span}>{v?.length ? <Ring parts={parts(v, WHO)} big={`${share(v, 'NON_FOLLOWER')}%`} small="new people" /> : <Off>Instagram hasn’t split views by followers yet.</Off>}</Panel>; }
+export function Formats({ o, span = 4 }: { o: Overview; span?: number }) { const v = o.stats?.by?.viewsFormat, lead = parts(v, FORMAT)[0]; return <Panel title="Where views come from" say={bringsMost(v ?? [], (x) => FORMAT[x]?.[0] ?? x)} span={span}>{v?.length ? <Ring parts={parts(v, FORMAT)} big={`${share(v, v[0].name)}%`} small={lead.name.toLowerCase()} /> : <Off>Instagram hasn’t split views by format yet.</Off>}</Panel>; }
 export function Moved({ o, span = 4 }: { o: Overview; span?: number }) {
   const m = o.stats?.moved, net = m ? m.followed - m.left : 0, top = m ? Math.max(m.followed, m.left, 1) : 1;
   return <Panel title="Followers in and out" span={span}>{m ? <><p className="net"><b>{net > 0 ? '+' : net < 0 ? '−' : ''}{n0(Math.abs(net))}</b><span>{net === 0 ? 'no change' : net > 0 ? 'more than you started with' : 'fewer than you started with'}, last 28 days</span></p><ul className="inout"><li><span>Followed you</span><i><u style={{ width: `${(m.followed / top) * 100}%`, background: 'var(--c1)' }} /></i><b>{n0(m.followed)}</b></li><li><span>Left</span><i><u style={{ width: `${(m.left / top) * 100}%`, background: 'var(--c3)' }} /></i><b>{n0(m.left)}</b></li></ul></> : <Off>Instagram shares this once an account has 100 followers.</Off>}</Panel>;
@@ -72,11 +75,11 @@ export function Latest({ posts, span = 12, n = 8 }: { posts: Post[]; span?: numb
 export function Library({ posts, span = 8 }: { posts: Post[]; span?: number }) {
   const { go } = useApp(), dots = posts.filter((p) => p.igMediaId && (p.metrics.reach ?? 0) > 0).map((p) => ({ id: p.igMediaId, title: p.title, x: p.metrics.reach!, y: (((p.metrics.likes ?? 0) + (p.metrics.comments ?? 0) + (p.metrics.saves ?? 0) + (p.metrics.shares ?? 0)) / p.metrics.reach!) * 100, views: p.metrics.views ?? 0 })); if (dots.length < 8) return null;
   const midX = median(dots.map((d) => d.x)), midY = median(dots.map((d) => d.y)), gems = dots.filter((d) => d.x < midX && d.y >= midY).length;
-  return <Panel title="All your posts, by reach and reaction" span={span}><PostMap dots={dots} midX={midX} midY={midY} onOpen={(id) => go(`instagram/posts/${id}`)} /><p className="under-chart">Left to right: how many people saw it, each step about three times the last. Up: how many of them reacted. {count(gems, 'post')} at the top left did well with a small crowd and could be worth remaking.</p></Panel>;
+  return <Panel title="All your posts, by reach and reaction" say={gems ? `${count(gems, 'post')} did well with a small crowd. Good ones to remake.` : undefined} span={span}><PostMap dots={dots} midX={midX} midY={midY} onOpen={(id) => go(`instagram/posts/${id}`)} /><p className="under-chart">Left to right: how many people saw it, each step about three times the last. Up: how many of them reacted. Those are at the top left.</p></Panel>;
 }
 export function Hold({ posts, span = 4 }: { posts: Post[]; span?: number }) {
   const { go } = useApp(), list = posts.filter((p) => p.igMediaId && typeof p.skipRate === 'number').sort((a, b) => b.date.localeCompare(a.date)), all = median(list.map((p) => 100 - p.skipRate!));
-  return list.length < 3 ? null : <Panel title="Stayed past three seconds" aside={<span className="aside">Usually {Math.round(all)}%</span>} span={span}><Bars max={100} tone={4} format={(n) => `${Math.round(n)}%`} rows={list.slice(0, 7).map((p) => ({ key: p.key, name: p.title, note: `${dm(p.date)}${p.metrics.avgWatch ? `, watched ${p.metrics.avgWatch.toFixed(1)} s on average` : ''}`, value: 100 - p.skipRate!, img: `/api/instagram/thumb/${p.igMediaId}`, onOpen: () => go(`instagram/posts/${p.igMediaId}`) }))} /></Panel>;
+  return list.length < 3 ? null : <Panel title="Stayed past three seconds" say={`About ${Math.round(all / 10)} in 10 people stay past the start.`} aside={<span className="aside">Usually {Math.round(all)}%</span>} span={span}><Bars max={100} tone={4} format={(n) => `${Math.round(n)}%`} rows={list.slice(0, 7).map((p) => ({ key: p.key, name: p.title, note: `${dm(p.date)}${p.metrics.avgWatch ? `, watched ${p.metrics.avgWatch.toFixed(1)} s on average` : ''}`, value: 100 - p.skipRate!, img: `/api/instagram/thumb/${p.igMediaId}`, onOpen: () => go(`instagram/posts/${p.igMediaId}`) }))} /></Panel>;
 }
 export function Stories({ o, span = 12 }: { o: Overview; span?: number }) {
   if (!o.stories.length) return null;
@@ -102,5 +105,5 @@ export function Offer({ o, posts, onCopy }: { o: Overview; posts: Post[]; onCopy
 
 export function Weekdays({ posts, span = 4 }: { posts: Post[]; span?: number }) {
   const { names, rows } = { names: ['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun'], rows: posts.filter((p) => p.igMediaId && p.date && p.metrics.views !== undefined) }, by = names.map((name, i) => { const v = rows.filter((p) => (fromIso(p.date).getDay() + 6) % 7 === i).map((p) => p.metrics.views!); return { name, value: median(v), note: `${count(v.length, 'post')}`, n: v.length }; });
-  return rows.length < 7 ? null : <Panel title="Views by weekday" aside={<span className="aside">Middle post</span>} span={span}><Bars rows={by} tone={5} /></Panel>;
+  return rows.length < 7 ? null : <Panel title="Views by weekday" say={bestDay(by)} aside={<span className="aside">Middle post</span>} span={span}><Bars rows={by} tone={5} /></Panel>;
 }

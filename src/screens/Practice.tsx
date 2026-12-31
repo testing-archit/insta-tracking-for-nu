@@ -22,7 +22,7 @@ export function Practice({ tabs, tool = '' }: { tabs: ReactNode; tool?: string }
         <Pair><Select label="Your Sa" value={s.sa} onChange={(sa) => { setSound({ sa }); savePrefs({ sa }); }} options={PITCHES.map((p) => [p, p])} /><div className="field"><label htmlFor="vol">Volume</label><input id="vol" type="range" min="0" max="1" step="0.02" value={s.volume} onChange={(e) => setSound({ volume: +e.target.value })} /></div></Pair>
         <Choice label="First string" value={s.first} options={['Pa', 'Ma', 'Ni']} onChange={(first) => setSound({ first })} /></section>
       <section><h2>Last seven days</h2><ol className="week">{week.map((d) => { const m = days.get(d) ?? 0; return <li key={d}><span style={{ height: `${Math.min(100, (m / 30) * 100)}%` }} /><b>{m || ''}</b><small>{new Date(`${d}T12:00`).toLocaleDateString('en-IN', { weekday: 'short' })}</small></li>; })}</ol><Hint>Minutes count while any of these tools is running.</Hint></section></div>
-      <section><SectionHead title="See what you’re singing"><button className="btn solid" onClick={() => (s.listening ? stopListening() : void listen())}>{s.listening ? 'Stop listening' : 'Listen to me'}</button></SectionHead>
+      <section><SectionHead title="See what you’re singing"><button className="btn" onClick={() => (s.listening ? stopListening() : void listen())}>{s.listening ? 'Stop listening' : 'Listen to me'}</button></SectionHead>
         {s.micError && <p className="error" role="alert">{s.micError}</p>}
         {s.listening ? <><Heard /><Trail /><Hint>{LEGEND}</Hint></> : <p className="lead">See the note you’re holding and whether it’s high or low. Wear earphones if the tanpura is on, or the app will hear that too. The sound stays on your phone.</p>}</section></>}
     </>

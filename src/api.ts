@@ -9,6 +9,9 @@ export { del, get, post };
 /** Sends what she typed first, so the AI and the server see the latest version. */
 export const askAi = async <T = any>(task: string, body: { id?: string; text?: string }) => { await flush(); return post<T>(`/api/ai/${task}`, body); };
 
+// Everything on screen showing the same address: when one of them hears something new, they all do.
+const watching = new Map<string, Set<(d: any) => void>>();
+const tell = (url: string, d: unknown) => watching.get(url)?.forEach((f) => f(d));
 /** Loads something from the server, keeps the last copy, and can keep checking while work is running. */
 export function useGet<T>(url: string | null, every?: (d: T) => number | false) {
   const [data, setData] = useState<T | null>(null), [error, setError] = useState('');
@@ -21,13 +24,17 @@ export function useGet<T>(url: string | null, every?: (d: T) => number | false) 
     try {
       const d = await get<T>(url);
       if (live.current !== url) return;
-      setData(d); setError('');
+      tell(url, d); setError('');
       const ms = again.current?.(d);
       if (ms) timer.current = setTimeout(load, ms);
     } catch (e) { if (live.current === url) setError((e as Error).message); }
   }, [url]);
-  useEffect(() => { setData(null); void load(); return () => clearTimeout(timer.current); }, [load]);
-  return { data, error, reload: load, setData };
+  useEffect(() => {
+    setData(null); if (!url) return;
+    const all = watching.get(url) ?? new Set(); watching.set(url, all.add(setData)); void load();
+    return () => { clearTimeout(timer.current); all.delete(setData); };
+  }, [load]);
+  return { data, error, reload: load, setData: (d: T) => (url ? tell(url, d) : setData(d)) };
 }
 export interface FileInfo { duration: number; width: number; height: number; fps: number; vcodec: string; acodec: string; peaks?: number[]; silences?: Silence[]; preview?: boolean; thumb?: boolean }
 export interface FileRow { id: string; name: string; mime: string; type: 'video' | 'audio' | 'image' | 'other'; size: number; received: number; status: 'uploading' | 'processing' | 'ready' | 'broken'; error: string; info: FileInfo; made_from: string; created: number; transcript?: { status: string; error: string; result: { by: string; text: string; cues: Cue[]; fillers: Silence[] } | null } }

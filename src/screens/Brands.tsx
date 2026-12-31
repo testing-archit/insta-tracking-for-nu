@@ -35,7 +35,7 @@ function Deals() {
   };
   return (
     <>
-      <Head action={<button className="btn solid" onClick={() => make('deal')}>New deal</button>}></Head>{tabs('deals')}
+      <Head action={deals.length > 0 && <button className="btn solid" onClick={() => make('deal')}>New deal</button>}></Head>{tabs('deals')}
       <Stats items={[{ name: 'Owed to you', value: rupees(owed) }, { name: 'Late', value: rupees(late) }, { name: 'Paid since April', value: rupees(earned) }]} />
       {ig?.connected && <div className="bento"><Offer o={ig} posts={results.posts} onCopy={(t) => copy(t, 'Copied')} /></div>}
       <DealWatch />
@@ -43,7 +43,7 @@ function Deals() {
       <div className="cols"><div>
       {DEAL_STAGES.map((stage) => { const ds = deals.filter((d) => d.stage === stage).sort((a, b) => (a.due || '9').localeCompare(b.due || '9')); return ds.length > 0 && <section key={stage}><h2>{stage}</h2><ul className="rows">{ds.map((d) => { const next = [...d.deliverables.filter((x) => !x.done && x.due).map((x) => x.due), ...(d.deliverables.length || ['Delivered', 'Paid'].includes(stage) ? [] : [d.due]), ...money(d).filter((m) => !m.paidOn && ['Agreed', 'Delivered'].includes(stage)).map((m) => m.due)].filter(Boolean).sort()[0]; return <li key={d.id}><button className="row" onClick={() => edit('deal', d.id)}><span><strong>{d.brand || 'Unnamed brand'}{d.sample && <Sample />}<FromKit d={d} /></strong><small>{d.deliverables.length ? `${d.deliverables.filter((x) => x.done).length} of ${d.deliverables.length} done` : d.asks.split('\n').filter(Boolean).join(', ') || 'No details yet'}</small></span><em className={next && next < now ? 'late' : ''}>{d.pay === 'Barter' ? 'Barter' : d.fee ? rupees(amount(d.fee)) : 'No fee yet'}{next && <small>next {when(next)}</small>}</em></button></li>; })}</ul></section>; })}
       <BrandList />
-      {!deals.length && <section><h2>No deals yet</h2><Empty>Add one, or paste a brand’s message and it fills in the deal for you.</Empty><button className="btn" onClick={() => make('deal')}>Add a deal</button></section>}
+      {!deals.length && <section><h2>No deals yet</h2><Empty eg={['Glow Skincare', 'One reel, ₹12,000, due 20 January']} act={['New deal', () => make('deal')]}>Add one, or paste a brand’s message and it fills in the deal for you.</Empty></section>}
       </div><div>
       {months.some((m) => m.value > 0) && <section><h2>Payments by month</h2><Columns items={months} format={rupees} /><Hint>Grey months are still to be paid.</Hint></section>}
       <section><h2>Got a message from a brand?</h2><Field label="Paste it here" value={msg} onChange={setMsg} rows={4} hint="It fills in the deal, points out anything odd and drafts a reply. The text goes to Google’s Gemini, so leave out bank details." /><button className="btn" disabled={busy || msg.trim().length < 15} onClick={read}>{busy ? 'Reading…' : 'Turn it into a deal'}</button>

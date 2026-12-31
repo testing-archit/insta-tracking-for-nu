@@ -33,7 +33,7 @@ export const templateFrom = (p: Project) => { create('template', { title: p.seri
 const lines = (v: string) => v.split('\n').slice(0, 60);
 export function Templates() {
   const { edit } = useApp(), ticks = (v: string[]) => v.filter((x) => x.trim()).map((text) => ({ id: newId(), text, done: false }));
-  return <Shelf kind="template" label="Template" add="New template" sub="Reusable starts for things you make often." tabs={contentTabs('templates')} empty="No templates yet. Make one here, or open a project you liked and press “Save as template”."
+  return <Shelf kind="template" label="Template" add="New template" sub="Reusable starts for things you make often." tabs={contentTabs('templates')} eg={['Terrace cover', 'Same opening, same five shots, new song']} empty="No templates yet. Make one here, or open a project you liked and press “Save as template”."
     line={(t) => ({ title: t.title || 'Untitled', note: [t.format, t.pillar, t.shots.length ? `${t.shots.length} shots` : ''].filter(Boolean).join(', ') })}
     foot={(t) => <button className="btn solid" onClick={() => edit('project', create('project', { title: '', pillar: t.pillar, series: t.series, format: t.format, hook: t.hook, script: t.script, caption: t.caption, shots: ticks(t.shots), checklist: ticks(t.checklist), stage: 'Planning' }))}>Start a project</button>}>
     {(t, set) => <><Field label="Name" value={t.title} onChange={(title) => set({ title })} autoFocus={!t.title} /><Pair><Select label="Format" value={t.format} onChange={(v) => set({ format: v as any })} options={FORMATS.map((f) => [f, f])} /><Field label="Series" value={t.series} onChange={(series) => set({ series })} /></Pair><Choice label="Pillar" value={t.pillar} options={[...PILLARS]} onChange={(v) => set({ pillar: v as any })} />
@@ -42,7 +42,7 @@ export function Templates() {
 }
 export function Boards() {
   const { data, reload } = useFiles(), projects = useAll('project'), file = (id: string) => data?.files.find((f) => f.id === id);
-  return <Shelf kind="board" label="Moodboard" add="New moodboard" sub="Pictures, props and places for a shoot." tabs={contentTabs('boards')} empty="No moodboards yet. Collect outfits, light, places and props for a shoot."
+  return <Shelf kind="board" label="Moodboard" add="New moodboard" sub="Pictures, props and places for a shoot." tabs={contentTabs('boards')} eg={['Rooftop evening', 'Fairy lights, white kurta, last light']} empty="No moodboards yet. Collect outfits, light, places and props for a shoot."
     line={(b) => { const f = b.items.map((i) => file(i.fileId)).find((x) => x?.info.thumb); return { title: b.title || 'Untitled', note: [`${count(b.items.length, 'thing')}`, projects.find((p) => p.id === b.projectId)?.title].filter(Boolean).join(', '), img: f && `/api/files/${f.id}/thumb` }; }}>
     {(b, set) => { const latest = () => getItem('board', b.id)?.items ?? b.items, put = (id: string, p: object) => set({ items: b.items.map((x) => (x.id === id ? { ...x, ...p } : x)) });
       return <><Field label="Name" value={b.title} onChange={(title) => set({ title })} autoFocus={!b.title} /><Field label="The feeling" value={b.note} rows={2} onChange={(note) => set({ note })} placeholder="Colours, light, what it should remind people of" /><Select label="For project" value={b.projectId} onChange={(projectId) => set({ projectId })} options={projectsList(projects)} />
@@ -68,7 +68,7 @@ export function Carousels() {
     } catch (e) { fail(e); }
     setBusy(false);
   };
-  return <Shelf kind="carousel" label="Carousel" add="New carousel" sub="Write the slides here and save them as pictures." tabs={contentTabs('carousels')} empty="No carousels yet. Lyrics you wrote, a story in five slides, before and after: anything people swipe through." start={() => ({ slides: [{ id: newId(), title: '', text: '', fileId: '' }] })}
+  return <Shelf kind="carousel" label="Carousel" add="New carousel" sub="Write the slides here and save them as pictures." tabs={contentTabs('carousels')} eg={['Five songs for a rainy evening', 'One song on each slide']} empty="No carousels yet. Lyrics you wrote, a story in five slides, before and after: anything people swipe through." start={() => ({ slides: [{ id: newId(), title: '', text: '', fileId: '' }] })}
     line={(c) => ({ title: c.title || c.slides[0]?.title || 'Untitled', note: `${count(c.slides.length, 'slide')}` })}
     foot={(c) => <button className="btn solid" disabled={busy || c.slides.length < 2} onClick={() => void save2(c.id)}>{busy ? 'Saving…' : c.projectId ? 'Update its project' : 'Save to a project'}</button>}>
     {(c, set) => { const put = (id: string, p: object) => set({ slides: c.slides.map((s) => (s.id === id ? { ...s, ...p } : s)) });
@@ -79,7 +79,7 @@ export function Carousels() {
 }
 const STICKERS = ['', 'Poll', 'Question box', 'Quiz', 'Slider', 'Countdown', 'Link', 'Music', 'Location', 'Mention'];
 export function Stories() {
-  return <Shelf kind="storyplan" label="Story plan" add="New story plan" sub="Plan the frames, then tick them off as you post." tabs={contentTabs('stories')} empty="No story plans yet. Stickers, polls and links can only be added in the Instagram app, so this keeps the plan beside you while you post." start={() => ({ date: today(), frames: [{ id: newId(), text: '', sticker: '', done: false }] })} sort={(a, b) => b.date.localeCompare(a.date)}
+  return <Shelf kind="storyplan" label="Story plan" add="New story plan" sub="Plan the frames, then tick them off as you post." tabs={contentTabs('stories')} eg={['Behind the reel', 'Mic check, a poll, then the reel']} empty="No story plans yet. Stickers, polls and links can only be added in the Instagram app, so this keeps the plan beside you while you post." start={() => ({ date: today(), frames: [{ id: newId(), text: '', sticker: '', done: false }] })} sort={(a, b) => b.date.localeCompare(a.date)}
     line={(s) => ({ title: s.title || 'Untitled', note: `${s.frames.filter((f) => f.done).length} of ${s.frames.length} posted`, end: s.date && when(s.date) })}>
     {(s, set) => { const put = (id: string, p: Partial<Frame>) => set({ frames: s.frames.map((f) => (f.id === id ? { ...f, ...p } : f)) });
       return <><Field label="Name" value={s.title} onChange={(title) => set({ title })} autoFocus={!s.title} /><Field label="Day" type="date" value={s.date} onChange={(date) => set({ date })} />
@@ -89,7 +89,7 @@ export function Stories() {
 }
 export function Collabs() {
   const { edit } = useApp(), projects = useAll('project');
-  return <Shelf kind="collab" label="Collab" add="New collab" sub="Who you want to make something with, and where it stands." tabs={contentTabs('collabs')} empty="No collabs yet. Add someone you’d love to sing or film with." sort={(a, b) => COLLAB_STAGES.indexOf(a.stage) - COLLAB_STAGES.indexOf(b.stage) || (a.date || '9').localeCompare(b.date || '9')}
+  return <Shelf kind="collab" label="Collab" add="New collab" sub="Who you want to make something with, and where it stands." tabs={contentTabs('collabs')} eg={['A guitarist you know', 'Asked, filming next week']} empty="No collabs yet. Add someone you’d love to sing or film with." sort={(a, b) => COLLAB_STAGES.indexOf(a.stage) - COLLAB_STAGES.indexOf(b.stage) || (a.date || '9').localeCompare(b.date || '9')}
     line={(c) => ({ title: c.name || c.handle || 'Someone', note: c.idea, end: <>{c.stage}{c.date && <small>{when(c.date)}</small>}</> })}
     foot={(c) => <button className="btn solid" onClick={() => { if (getItem('project', c.projectId)) edit('project', c.projectId); else { const pid = create('project', { title: `With ${c.name || c.handle}`, brief: c.idea, date: '', shootDate: c.date, stage: 'Planning', credits: c.handle ? `With @${c.handle.replace('@', '')}` : '' }); save('collab', c.id, { projectId: pid }); edit('project', pid); } }}>{getItem('project', c.projectId) ? 'Open its project' : 'Make it a project'}</button>}>
     {(c, set) => <><Pair><Field label="Name" value={c.name} onChange={(name) => set({ name })} autoFocus={!c.name} /><Field label="Instagram handle" value={c.handle} onChange={(handle) => set({ handle })} /></Pair><Choice label="Where is it?" value={c.stage} options={[...COLLAB_STAGES]} onChange={(v) => set({ stage: v as any })} /><Field label="The idea" value={c.idea} rows={3} onChange={(idea) => set({ idea })} /><Field label="Filming day" type="date" value={c.date} onChange={(date) => set({ date })} /><Field label="Notes" value={c.notes} rows={2} onChange={(notes) => set({ notes })} placeholder="Who posts it, credits, splits, what you agreed" /><Select label="Project" value={c.projectId} onChange={(projectId) => set({ projectId })} options={projectsList(projects)} /></>}

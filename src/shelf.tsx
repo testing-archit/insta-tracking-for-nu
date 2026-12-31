@@ -18,13 +18,13 @@ export function Editor<K extends Making>({ kind, id, label, onClose, children, f
   if (!x) return null;
   return <Sheet label={label} onClose={onClose} foot={<>{foot?.(x)}<button className="btn quiet" onClick={() => { remove(id); undoable(id, `${label} deleted`); onClose(); }}>Delete</button></>}>{children(x, (p) => save(kind, id, p))}</Sheet>;
 }
-export function Shelf<K extends Making>({ kind, label, add, sub, tabs, empty, line, sort, children, foot, above, below, start }: {
-  kind: K; label: string; add: string; sub: string; tabs: ReactNode; empty: string; line: (x: Item<K>) => Line; sort?: (a: Item<K>, b: Item<K>) => number;
+export function Shelf<K extends Making>({ kind, label, add, sub, tabs, empty, eg, line, sort, children, foot, above, below, start }: {
+  kind: K; label: string; add: string; sub: string; tabs: ReactNode; empty: string; eg?: [string, string]; line: (x: Item<K>) => Line; sort?: (a: Item<K>, b: Item<K>) => number;
   children: (x: Item<K>, set: (p: Partial<Item<K>>) => void) => ReactNode; foot?: (x: Item<K>) => ReactNode; above?: ReactNode; below?: ReactNode; start?: () => Partial<Item<K>>;
 }) {
   const s = useShelf(kind), all = [...useAll(kind)].sort(sort ?? ((a, b) => b.updatedAt - a.updatedAt));
-  return <><Head action={<button className="btn solid" onClick={() => s.make(start?.())}>{add}</button>}>{sub}</Head>{tabs}{above}
-    {all.length ? <ul className="rows">{all.map((x) => { const l = line(x); return <li key={x.id}><button className="row" onClick={() => s.show(x.id)}>{l.img && <img src={l.img} alt="" loading="lazy" />}<span><strong>{l.title}</strong>{l.note && <small className="clip">{l.note}</small>}</span>{l.end !== undefined && <em>{l.end}</em>}</button></li>; })}</ul> : <Empty>{empty}</Empty>}
+  return <><Head action={all.length > 0 && <button className="btn solid" onClick={() => s.make(start?.())}>{add}</button>}>{sub}</Head>{tabs}{above}
+    {all.length ? <ul className="rows">{all.map((x) => { const l = line(x); return <li key={x.id}><button className="row" onClick={() => s.show(x.id)}>{l.img && <img src={l.img} alt="" loading="lazy" />}<span><strong>{l.title}</strong>{l.note && <small className="clip">{l.note}</small>}</span>{l.end !== undefined && <em>{l.end}</em>}</button></li>; })}</ul> : <Empty eg={eg} act={[add, () => s.make(start?.())]}>{empty}</Empty>}
     {below}{s.open && <Editor kind={kind} id={s.open} label={label} onClose={s.close} foot={foot}>{children}</Editor>}</>;
 }
 /** Up, down and remove for anything in an ordered list. */

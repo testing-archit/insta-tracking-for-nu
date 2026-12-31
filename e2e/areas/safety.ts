@@ -6,16 +6,16 @@ import { codeAt, stepOf } from '../../server/areas/safety-codes.ts';
 export const size: 'phone' | 'desktop' = 'phone';
 export const online = false;
 export const pages: string[] = ['profile/safety', 'profile/deleted'];
-export async function checks({ p, ctx, dir, ok, open, shot, press, field, settle, items, item, watch, local }: Tools) {
+export async function checks({ p, ctx, dir, ok, open, shot, press, step, field, settle, items, item, watch, local }: Tools) {
   const main = () => p.locator('main').innerText(), fits = () => p.evaluate(() => document.documentElement.scrollWidth <= innerWidth);
   // recently deleted
   await open('content/projects'); await press('New project'); await p.locator('.title').fill('Rain song'); await settle(); const id = (await items('project')).find((x) => x.title === 'Rain song')!.id;
-  await open('content/project/' + id); await p.getByRole('button', { name: /^Delete/ }).first().click(); await p.waitForTimeout(200); const sure = p.getByRole('button', { name: /^(Yes|Delete)/ }).first(); if (!(await item(id)).deleted && await sure.isVisible()) await sure.click(); await settle();
+  await open('content/project/' + id); await step('Details'); await p.getByRole('button', { name: /^Delete/ }).first().click(); await p.waitForTimeout(200); const sure = p.getByRole('button', { name: /^(Yes|Delete)/ }).first(); if (!(await item(id)).deleted && await sure.isVisible()) await sure.click(); await settle();
   await open('profile/deleted'); await p.waitForSelector('text=Rain song'); await shot('safety-deleted', true); await press('Bring back Rain song'); await p.waitForTimeout(500); ok('a deleted project comes back', !(await item(id)).deleted && (await item(id)).title === 'Rain song');
   // an upload that stopped, carried on with the same file, after the page was closed
   const pdf = path.join(dir, 'Rider.pdf'); fs.writeFileSync(pdf, Buffer.alloc(9 * 1024 * 1024, 7)); let sentAt: string[] = [], cut = true;
   await ctx.route('**/api/files/*?offset=*', (r) => { const at = new URL(r.request().url()).searchParams.get('offset')!; sentAt.push(at); return cut && at !== '0' ? r.abort('internetdisconnected') : r.continue(); });
-  await open('content/project/' + id); const pick = p.waitForEvent('filechooser'); await p.getByRole('button', { name: 'Upload files' }).first().click(); await (await pick).setFiles(pdf); await p.waitForTimeout(1500); ok('the connection drops partway', sentAt.includes('4194304'));
+  await open('content/project/' + id); await step('Film'); const pick = p.waitForEvent('filechooser'); await p.getByRole('button', { name: 'Upload files' }).first().click(); await (await pick).setFiles(pdf); await p.waitForTimeout(1500); ok('the connection drops partway', sentAt.includes('4194304'));
   await p.evaluate(() => indexedDB.deleteDatabase('avni-uploads')); await p.reload(); await p.waitForSelector('.halves'); await p.waitForTimeout(400); await shot('safety-halfway'); ok('a stopped upload is shown', /Rider\.pdf[\s\S]*44%/.test(await p.locator('.halves').innerText())); ok('it fits a phone', await fits());
   sentAt = []; cut = false; const again = p.waitForEvent('filechooser'); await press('Choose it again to carry on'); await (await again).setFiles(pdf); await p.waitForSelector('.halves', { state: 'detached', timeout: 10_000 }); ok('it carries on from where it stopped', sentAt[0] === '4194304' && !sentAt.includes('0'));
   // and by itself, when the device kept a copy

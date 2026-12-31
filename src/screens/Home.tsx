@@ -13,6 +13,7 @@ import { Answer, Formats, Hero, Latest, Places, Small, useOverview, Watchers } f
 import { KEY_DATES } from '../../shared/dates';
 import { quiet, workload } from '../../shared/grow';
 import { Welcome } from './Welcome';
+import { Now } from './Now';
 import { LetterWaiting } from '../areas/stage';
 import { RestNudge } from '../areas/singing-tools';
 import { awayOn } from '../../shared/areas/everyday';
@@ -47,9 +48,8 @@ export function Home() {
   const row = (e: E) => <li key={e.key}><button className="row" onClick={() => edit(e.open[0], e.open[1])}><i className={`dot ${e.type}`} /><span><strong>{e.title}</strong><small>{e.note}</small></span><em className={e.date < now && e.type !== 'posted' ? 'late' : ''}>{e.date === day && e.date >= now ? e.time : when(e.date)}</em></button></li>;
   const todo = [...todos].sort((a, b) => Number(a.done) - Number(b.done) || b.updatedAt - a.updatedAt), on = events.filter((e) => e.date === day);
   const upNext = <>
-          {next ? <button className="next-card" onClick={() => edit(next.open[0], next.open[1])}><span>Up next</span><strong>{next.title}</strong><small>{next.note}</small><b>{when(next.date)}{next.time && `, ${next.time}`}</b></button>
-            : <div className="next-card"><span>Up next</span><strong>Nothing planned</strong><button className="btn" onClick={() => make('project', { stage: 'Planning', date: now })}>Plan a post</button></div>}
-          {after.length > 0 && <ul className="rows">{after.map(row)}</ul>}
+          <SectionHead title="On your calendar">{next && <button className="btn small quiet" onClick={() => go('calendar/calendar')}>Open calendar</button>}</SectionHead>
+          {next ? <ul className="rows">{[next, ...after].map(row)}</ul> : <Empty>Nothing planned yet. <button className="btn small" onClick={() => make('project', { stage: 'Planning', date: now })}>Plan a post</button></Empty>}
   </>;
   const ig = useOverview().data, had = !!ig?.connected && !!ig.stats, stuck = had && (!!ig.problem || Date.now() - ig.stats!.at > 3 * 864e5), live = had && !stuck, asOf = stuck ? new Date(ig.stats!.at).toLocaleDateString('en-IN', { day: 'numeric', month: 'long' }) : '', silent = can(me, 'money') && !resting ? quiet(deals) : [], mine = results.posts.filter((p) => p.igMediaId);
   // Her numbers come first once there are any; the first steps then wait underneath.
@@ -62,6 +62,7 @@ export function Home() {
       {!prefs.igLater && can(me, 'admin') && <ConnectCard onLater={() => { savePrefs({ igLater: true }); toast('You can connect any time from Profile, Settings'); }} />}
       {me?.owner && (!letter || prefs.letterOpened) && !reading && <LetterWaiting />}
       {ig && !live && welcome}
+      {!reading && !resting && <Now events={events} />}
       <RestNudge />
       {stuck && <section className="notice stuck"><p>Instagram hasn’t sent new numbers since {asOf}.<small>Everything else works. You can add a post’s numbers from a screenshot meanwhile.</small></p><div className="actions"><button className="btn solid" onClick={() => go('insights/results/add')}>Add from a screenshot</button>{can(me, 'admin') && <button className="btn quiet" onClick={() => go('profile/settings')}>See why</button>}</div></section>}
       <AwayNote /><PlanNudge />

@@ -13,7 +13,7 @@ import { Empty, Hint, Pair, SectionHead, count } from '../parts';
 
 export function Originals({ tabs }: { tabs: ReactNode }) {
   const [prompt, setPrompt] = useState<{ title: string; text: string } | null>(null);
-  return <><Shelf kind="original" label="Your song" add="New song" sub="Songs you’re writing. Private, and never sent to the AI." tabs={tabs} empty="Nothing yet. Start with one line, or hum it into a recording and attach it here."
+  return <><Shelf kind="original" label="Your song" add="New song" sub="Songs you’re writing. Private, and never sent to the AI." tabs={tabs} eg={['Untitled, in C', 'One line and a hummed tune']} empty="Nothing yet. Start with one line, or hum it into a recording and attach it here."
     line={(x) => ({ title: x.title || x.text.split('\n')[0] || 'Untitled', note: x.title ? x.text.split('\n')[0] : '', end: x.finished ? 'Finished' : 'Writing' })} foot={(x) => x.text && <button className="btn" onClick={() => setPrompt({ title: x.title, text: x.text })}>Open prompter</button>}>
     {(x, set) => <><Field label="Title" value={x.title} onChange={(title) => set({ title })} autoFocus={!x.title} /><Field label="Words" value={x.text} rows={12} onChange={(text) => set({ text })} hint={`${x.text.split('\n').filter((l) => l.trim()).length} lines`} /><Field label="Chords, tune and ideas" value={x.notes} rows={3} onChange={(notes) => set({ notes })} /><Files ids={x.fileIds} accept="audio/*,video/*" onChange={(fileIds) => set({ fileIds })} /><Switch label="Finished" on={x.finished} onChange={(finished) => set({ finished })} /></>}
   </Shelf>{prompt && <Prompter title={prompt.title} text={prompt.text} onClose={() => setPrompt(null)} />}</>;
@@ -21,7 +21,7 @@ export function Originals({ tabs }: { tabs: ReactNode }) {
 const span = (m: number) => (m >= 60 ? `${Math.floor(m / 60)} h ${Math.round(m % 60)} min` : `${Math.round(m)} min`);
 export function Setlists({ tabs }: { tabs: ReactNode }) {
   const songs = useAll('song'), { go } = useApp();
-  return <Shelf kind="setlist" label="Setlist" add="New setlist" sub="Order, keys and timing for a gig." tabs={tabs} empty="No setlists yet. Make one for your next open mic." sort={(a, b) => (b.date || '9').localeCompare(a.date || '9')}
+  return <Shelf kind="setlist" label="Setlist" add="New setlist" sub="Order, keys and timing for a gig." tabs={tabs} eg={['Open mic, 20 minutes', 'Four songs, slowest one second']} empty="No setlists yet. Make one for your next open mic." sort={(a, b) => (b.date || '9').localeCompare(a.date || '9')}
     line={(x) => ({ title: x.title || x.place || 'Untitled', note: `${count(x.items.length, 'song')}, ${span(x.items.reduce((n, i) => n + i.minutes, 0))}`, end: x.date && when(x.date) })} foot={(x) => x.items.length > 0 && <button className="btn solid" onClick={() => go(`music/setlist/${x.id}`)}>Open to print</button>}>
     {(x, set) => { const put = (id: string, p: object) => set({ items: x.items.map((i) => (i.id === id ? { ...i, ...p } : i)) });
       return <><Field label="Name" value={x.title} onChange={(title) => set({ title })} autoFocus={!x.title} /><Pair><Field label="Place" value={x.place} onChange={(place) => set({ place })} /><Field label="Date" type="date" value={x.date} onChange={(date) => set({ date })} /></Pair>
