@@ -1,6 +1,7 @@
 // Panels made from Instagram's own numbers. Home and the Instagram page arrange the same ones differently.
 import { useState, type ReactNode } from 'react';
 import { median, type Post } from '../../shared/results';
+import { CoveredText } from '../areas/fans';
 import { useApp } from '../App';
 import { useGet } from '../api';
 import { Bars, brief, Clock, DayGrid, Delta, dm, hourName, n0, Path, PostMap, Pyramid, Ring, Spark, Trend, Versus, type Day, type Pin } from '../charts';
@@ -83,7 +84,7 @@ export function Stories({ o, span = 12 }: { o: Overview; span?: number }) {
 interface Waiting { id: string; mediaId?: string; text: string; username: string; at: string; replied: boolean; hidden: boolean }
 export function Answer() {
   const list = (useGet<Waiting[]>('/api/comments', () => 120_000).data ?? []).filter((c) => !c.replied && !c.hidden);
-  return <div className="answer"><header><h2>Comments to answer</h2>{list.length > 0 && <a className="more-link" href="#/instagram/comments">All {list.length}</a>}</header>{list.length ? <ul>{list.slice(0, 5).map((c) => <li key={c.id}><a href="#/instagram/comments"><img src={`/api/instagram/thumb/${c.mediaId}`} alt="" loading="lazy" onError={(e) => { e.currentTarget.style.visibility = 'hidden'; }} /><span><b>{c.text || 'No text'}</b><small>{c.username ? `@${c.username}` : 'Someone'}</small></span></a></li>)}</ul> : <p className="empty">You’re all caught up.</p>}</div>;
+  return <div className="answer"><header><h2>Comments to answer</h2>{list.length > 0 && <a className="more-link" href="#/instagram/comments">All {list.length}</a>}</header>{list.length ? <ul>{list.slice(0, 5).map((c) => <li key={c.id}><a href="#/instagram/comments"><img src={`/api/instagram/thumb/${c.mediaId}`} alt="" loading="lazy" onError={(e) => { e.currentTarget.style.visibility = 'hidden'; }} /><span><b><CoveredText c={c} /></b><small>{c.username ? `@${c.username}` : 'Someone'}</small></span></a></li>)}</ul> : <p className="empty">You’re all caught up.</p>}</div>;
 }
 /** The figures a brand asks for first. */
 export function offerRows(o: Overview, posts: Post[]): [string, string][] {

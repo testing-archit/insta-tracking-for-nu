@@ -9,6 +9,7 @@ import { Columns, Stats } from '../charts';
 import { Contracts, MoneyBook, Rates, ReportPage, Reports } from './Money';
 import { Choice, copy, Field, Files, Proposals, Sample, Select, Sheet, Tabs, toast, undoable } from '../ui';
 import { quiet } from '../../shared/grow';
+import { DealOrigin } from '../areas/fans';
 
 const tabs = (at: string) => <Tabs base="brands" at={at} items={[['deals', 'Deals'], ['invoices', 'Invoices'], ['money', 'Money'], ['rates', 'Rates'], ['contracts', 'Contracts'], ['reports', 'Reports']]} />;
 const yearStart = () => { const d = new Date(); return `${d.getMonth() >= 3 ? d.getFullYear() : d.getFullYear() - 1}-04-01`; };
@@ -55,6 +56,7 @@ export function DealSheet({ id, onClose }: { id: string; onClose: () => void }) 
       <Field label="Brand" value={d.brand} onChange={(brand) => set({ brand })} autoFocus={!d.brand} />
       <Choice label="Stage" value={d.stage} options={[...DEAL_STAGES]} onChange={(s) => set({ stage: s as Deal['stage'], ...(s === 'Paid' && !d.paidOn ? { paidOn: today(), payments: d.payments.map((p) => ({ ...p, paidOn: p.paidOn || today() })) } : {}) })} />
       <div className="pair"><Field label="Contact" value={d.contact} onChange={(contact) => set({ contact })} /><Field label="Email" type="email" value={d.email} onChange={(email) => set({ email })} /></div>
+      <DealOrigin deal={d} />
       <Choice label="What do you get?" value={d.pay} options={['Money', 'Barter']} onChange={(pay) => set({ pay: pay as Deal['pay'] })} />
       {d.pay === 'Money' && <div className="pair"><Field label="Total fee in rupees" inputMode="numeric" value={d.fee} onChange={(fee) => set({ fee })} />{!d.payments.length && <Field label="They pay by" type="date" value={d.payBy} onChange={(payBy) => set({ payBy })} />}</div>}
       <section><h2>What you’ll make</h2><ul className="lines">{d.deliverables.map((x) => { const p = projects.find((y) => y.id === x.projectId); return <li key={x.id}><label className="agree"><input type="checkbox" checked={x.done} onChange={(e) => putD(x.id, { done: e.target.checked })} /><span className="sr">Done</span></label><Field label="Deliverable" value={x.text} onChange={(text) => putD(x.id, { text })} /><Field label="Due" type="date" value={x.due} onChange={(due) => putD(x.id, { due })} /><div className="actions">{p ? <button className="btn small" onClick={() => { onClose(); edit('project', p.id); }}>{p.title || 'Open project'}, {p.stage.toLowerCase()}</button> : <button className="btn small solid" onClick={() => { const pid = create('project', { title: `${d.brand}: ${x.text}`, dealId: id, stage: 'Planning', date: x.due, brief: d.brief || d.asks, sample: d.sample }); putD(x.id, { projectId: pid }); toast('Project made and linked'); }}>Make a project for it</button>}<button className="btn small quiet" onClick={() => set({ deliverables: d.deliverables.filter((y) => y.id !== x.id) })}>Remove</button></div></li>; })}</ul><button className="btn small" onClick={() => set({ deliverables: [...d.deliverables, { id: newId(), text: '', done: false, due: d.due, projectId: '' }] })}>Add a deliverable</button></section>

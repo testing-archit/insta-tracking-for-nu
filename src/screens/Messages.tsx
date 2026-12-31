@@ -2,6 +2,7 @@ import { Fragment, useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { post, useGet } from '../api';
 import { Icon } from '../icons';
 import { toast, useWide } from '../ui';
+import { EnquiryNote, FanLine, KeepIt, Left, useEnquiries, WindowBar, type Enquiry } from '../areas/fans';
 import { Saved } from './Instagram';
 import type { Overview } from './Pulse';
 
@@ -54,7 +55,8 @@ function lines(list: Message[]) {
 
 export function Messages({ o, open }: { o: Overview; open?: string }) {
   const { data, reload } = useGet<Thread[]>('/api/instagram/messages', () => 30_000), wide = useWide();
-  const [find, setFind] = useState(''), [only, setOnly] = useState<'all' | 'waiting' | 'open'>('all'), [drafts, setDrafts] = useState<Record<string, string>>({});
+  const [find, setFind] = useState(''), [only, setOnly] = useState<'all' | 'waiting' | 'open' | 'brands'>('all'), [drafts, setDrafts] = useState<Record<string, string>>({});
+  const asks = useEnquiries(), brand = (person: string) => asks.data?.find((e) => e.person === person);
   const frame = useRef<HTMLDivElement>(null);
   // On a computer the two panels fill what is left of the window, whatever stands above them.
   useLayoutEffect(() => {
@@ -63,12 +65,13 @@ export function Messages({ o, open }: { o: Overview; open?: string }) {
   });
   if (!o.can.messages) return <p className="missing">Instagram hasn’t allowed this app to read messages{o.notes.messages ? `. It said: ${o.notes.messages}` : ''}. The Meta configuration needs <code>instagram_manage_messages</code>, and “Allow access to messages” has to be on in the Instagram app’s settings.</p>;
   const all = data ?? [], q = find.trim().toLowerCase();
-  const shown = all.filter((t) => (only === 'all' || (only === 'waiting' ? waits(t) : t.until > 0)) && (!q || t.username.toLowerCase().includes(q) || t.messages.some((m) => m.text.toLowerCase().includes(q))));
+  const shown = all.filter((t) => (only === 'all' || (only === 'waiting' ? waits(t) : only === 'brands' ? brand(t.person) : t.until > 0)) && (!q || t.username.toLowerCase().includes(q) || t.messages.some((m) => m.text.toLowerCase().includes(q))));
   const t = all.find((x) => x.person === open) ?? (wide ? shown[0] : undefined);
-  const chips = [['all', 'All', all.length], ['waiting', 'Waiting for you', all.filter(waits).length], ['open', 'Can reply here', all.filter((x) => x.until > 0).length]] as const;
+  const chips = [['all', 'All', all.length], ['waiting', 'Waiting for you', all.filter(waits).length], ['open', 'Can reply here', all.filter((x) => x.until > 0).length], ['brands', 'Brands', all.filter((x) => brand(x.person)).length]] as const;
   return <>
     {o.notes.messages && <p className="missing">Instagram wouldn’t share your conversations. It said: {o.notes.messages}</p>}
     {data && !all.length && !o.notes.messages && <p className="empty">No conversations yet.</p>}
+    {all.length > 0 && <WindowBar threads={all} />}
     {all.length > 0 && <div className="dm" ref={frame}>
       <div className="dm-list">
         <div className="dm-tools">
@@ -80,16 +83,16 @@ export function Messages({ o, open }: { o: Overview; open?: string }) {
           return <li key={x.person}><a className="dm-row" href={`${base}/${x.person}`} aria-current={x.person === t?.person ? 'true' : undefined}>
             <Face of={name(x)} />
             <span className="dm-who"><strong className={waits(x) ? 'new' : undefined}>{name(x)}</strong><small>{last.text ? `${last.mine ? 'You: ' : ''}${last.text}` : said(last.kind, last.mine)}</small></span>
-            <span className="dm-when"><time>{brief(last.at)}</time>{waits(x) && <i title="Waiting for you"><span className="sr">Waiting for you</span></i>}</span>
+            <span className="dm-when"><time>{brief(last.at)}</time>{waits(x) && x.until > 0 && <Left until={x.until} />}{waits(x) && <i title="Waiting for you"><span className="sr">Waiting for you</span></i>}</span>
           </a></li>;
-        })}</ul> : <p className="dm-none">{q ? `Nothing matches “${find.trim()}”.` : only === 'waiting' ? 'You’ve answered everyone.' : 'Nobody has written in the last 24 hours.'}</p>}
+        })}</ul> : <p className="dm-none">{q ? `Nothing matches “${find.trim()}”.` : only === 'waiting' ? 'You’ve answered everyone.' : only === 'brands' ? 'No message here looks like a brand. This checks for words like collab, campaign and budget.' : 'Nobody has written in the last 24 hours.'}</p>}
       </div>
-      {t && <Chat key={t.person} t={t} text={drafts[t.person] ?? ''} setText={(v) => setDrafts((d) => ({ ...d, [t.person]: v }))} reload={reload} />}
+      {t && <Chat key={t.person} t={t} text={drafts[t.person] ?? ''} setText={(v) => setDrafts((d) => ({ ...d, [t.person]: v }))} reload={reload} ask={brand(t.person)} onAsk={asks.setData} />}
     </div>}
   </>;
 }
 
-function Chat({ t, text, setText, reload }: { t: Thread; text: string; setText: (v: string) => void; reload: () => unknown }) {
+function Chat({ t, text, setText, reload, ask, onAsk }: { t: Thread; text: string; setText: (v: string) => void; reload: () => unknown; ask?: Enquiry; onAsk: (list: Enquiry[]) => void }) {
   const [busy, setBusy] = useState(false), list = useRef<HTMLOListElement>(null), box = useRef<HTMLTextAreaElement>(null), profile = t.username ? `https://www.instagram.com/${encodeURIComponent(t.username)}/` : 'https://www.instagram.com/direct/inbox/';
   const { id: newest, at } = t.messages.at(-1)!, day = dayName(at), when = /^(Today|Yesterday)$/.test(day) ? day.toLowerCase() : `on ${day}`;
   useLayoutEffect(() => { const l = list.current; if (l) l.scrollTop = l.scrollHeight; }, [newest]); // moves the chat only, never the page
@@ -97,12 +100,14 @@ function Chat({ t, text, setText, reload }: { t: Thread; text: string; setText: 
   const send = async () => { setBusy(true); try { await post(`/api/instagram/messages/${t.person}`, { message: text }); setText(''); toast('Message sent'); await reload(); } catch (e) { toast((e as Error).message); } setBusy(false); };
   return <section className="dm-chat" aria-label={`Chat with ${name(t)}`}>
     <header><a className="dm-back" href={base} aria-label="All messages"><svg viewBox="0 0 20 20" width="20" height="20" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="M12.5 4 6.500 10l6 6" /></svg></a><Face of={name(t)} />
-      <div><h2>{name(t)}</h2><p>{t.until ? `Reply here until ${until(t.until)}` : `Last message ${when}`}</p></div>
+      <div><h2>{name(t)}</h2><p>{t.until ? <>Reply here until {until(t.until)}, <Left until={t.until} /></> : `Last message ${when}`}</p></div>
       <a className="btn small" href={profile} target="_blank" rel="noreferrer"><Icon name="instagram" />Open</a></header>
+    {ask && <EnquiryNote e={ask} onChange={onAsk} />}<FanLine username={t.username} />
     <ol ref={list} className="dm-talk" tabIndex={0} aria-label="Messages">{lines(t.messages).map((m) => <Fragment key={m.id}>
       {m.newDay && <li className="dm-day">{dayName(m.at)}</li>}
       <li className={`${m.mine ? 'mine' : 'theirs'}${m.first ? ' first' : ''}${m.last ? ' last' : ''}`}>
         {m.text ? <>{m.kind === 'story' && <small className="dm-about">{m.mine ? 'You replied to their story' : 'Replied to your story'}</small>}<p>{m.text}</p></> : <p className="dm-other" title={m.kind === 'hidden' || !m.kind ? HIDDEN : undefined}>{said(m.kind, m.mine, m.n)}</p>}
+        {!m.mine && m.text && <KeepIt small from="message" id={m.id} text={m.text} username={t.username} about="" at={m.at} />}
         {m.reaction && <span className="dm-react">{m.reaction.replace(/❤(?!\uFE0F)/g, '❤\uFE0F')}</span>}
         {m.last && <time dateTime={new Date(m.at).toISOString()}>{clock(m.at)}</time>}
       </li></Fragment>)}</ol>
