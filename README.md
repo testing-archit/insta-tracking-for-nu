@@ -17,6 +17,7 @@ Say who the first admins are: copy `seed.example.admins.json` to `seed.admins.js
 | `npm run dev` | live-reloading client; run `npm start` beside it |
 | `npm test` | server tests, with stand-ins for Instagram and AI (no keys, no cost) |
 | `npm run test:ui` | browser tests in Chrome, six parts at once; add names to run some, e.g. `create plan`. Needs a build first |
+| `npm run letters` | names of the letters that are waiting or opened, never the words |
 | `npm run backup` | backup now into `data/backups` (one is made every night; 14 are kept) |
 | `npm run link -- you@example.com` | new password link for someone on the team, for when no admin can sign in |
 
@@ -36,6 +37,19 @@ Everyone signs in with their own email and password. Admins invite people under 
 ## The letter
 
 Put your words in `letter.txt` in the data folder. An envelope appears on her first screen, and only for her account. No file, no envelope.
+
+More letters can wait for a day or a milestone. Put each in a `letters` folder inside the data folder, and let the file name say when it opens:
+
+| File | Opens |
+|---|---|
+| `letters/2027-05-14.txt` | on that day, India time, or the next time she opens the app |
+| `letters/followers-10000.txt` | once Instagram's follower count has reached that number |
+
+    docker compose exec avni mkdir -p /data/letters
+    docker compose cp 2027-05-14.txt avni:/data/letters/2027-05-14.txt
+    docker compose exec avni npm run letters
+
+The last command lists the file names and whether each is waiting, opened or misnamed, never the words. Letters she has opened stay under Profile, Your account. No other account can read them or see that one is waiting, and they're left out of downloads. Like `letter.txt`, they aren't in the nightly database backup, so keep your own copies. "Delete everything" removes them too.
 
 ## Where things are
 

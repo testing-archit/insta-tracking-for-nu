@@ -12,12 +12,15 @@ import { useResults, type Ig } from './Insights';
 import { offerRows, useOverview } from './Pulse';
 import { Letter } from './Home';
 import { KitSharing, OpenKit } from '../areas/deals-kit';
+import { FirstsPage, LinkPageScreen, OldLetters } from '../areas/stage';
 
-const pages = (me: Me | null) => ([['kit', 'Media kit', can(me, 'money')], ['voice', 'My voice', true], ['account', 'Your account', true], ['settings', 'Settings', can(me, 'admin')]] as [string, string, boolean][]).filter((x) => x[2]).map(([a, b]): [string, string] => [a, b]);
+const pages = (me: Me | null) => ([['kit', 'Media kit', can(me, 'money')], ['links', 'Link page', can(me, 'money')], ['firsts', 'Firsts', !!me?.owner], ['voice', 'My voice', true], ['account', 'Your account', true], ['settings', 'Settings', can(me, 'admin')]] as [string, string, boolean][]).filter((x) => x[2]).map(([a, b]): [string, string] => [a, b]);
 function ProfileTabs({ at }: { at: string }) { return <div className="noprint"><Tabs base="profile" at={at} items={pages(useMe())} /></div>; }
 const tabs = (at: string) => <ProfileTabs at={at} />;
 export function Profile({ route }: { route: string[] }) {
   const open = pages(useMe()).map((x) => x[0]), at = open.includes(route[1]) ? route[1] : open.includes('kit') ? 'kit' : 'account';
+  if (at === 'links') return <><Head>One page for your songs, gigs and links.</Head>{tabs('links')}<LinkPageScreen /></>;
+  if (at === 'firsts') return <><Head>The first time for everything.</Head>{tabs('firsts')}<FirstsPage /></>;
   return at === 'voice' ? <VoicePage /> : at === 'settings' ? <Settings result={route[2]} /> : at === 'account' ? <AccountPage /> : <KitScreen />;
 }
 
@@ -94,7 +97,7 @@ function AccountPage() {
   if (!me) return null;
   return <><Head>How you sign in.</Head>{tabs('account')}<div className="settings">
     <section><h2>You</h2><div className="person big"><i aria-hidden="true" className={me.role}>{initials(me.name)}</i><span><b>{me.name}</b><small>{me.email}</small><small>{me.role === 'admin' ? 'Admin' : 'Team member'}</small></span></div>
-      {letter && prefs.letterOpened && (reading ? <Letter text={letter} onClose={() => setReading(false)} /> : <p><button className="btn" onClick={() => setReading(true)}>Read your letter again</button></p>)}
+      {letter && prefs.letterOpened && (reading ? <Letter text={letter} onClose={() => setReading(false)} /> : <p><button className="btn" onClick={() => setReading(true)}>Read your letter again</button></p>)}<OldLetters />
       <div className="actions"><button className="btn" disabled={unsent > 0} onClick={() => run(async () => { await sync(); await post('/api/logout'); forget(); location.href = '/'; })}>Sign out</button></div>{unsent > 0 && <p className="hint">You can sign out once your latest changes have synced.</p>}
       <details><summary>Put it on your phone</summary><AddToPhone /></details></section>
     <section><h2>Change password</h2><form onSubmit={(e) => { e.preventDefault(); void run(async () => { await post('/api/password', { current, next }); setCurrent(''); setNext(''); toast('Password changed'); }); }}><input type="text" autoComplete="username" value={me.email} readOnly hidden /><Password label="Current password" value={current} onChange={setCurrent} /><Password label="New password" fresh value={next} onChange={setNext} hint="At least 8 characters. Your other devices will need to sign in again." /><button className="btn solid" disabled={!current || next.length < 8}>Change password</button></form></section></div></>;
