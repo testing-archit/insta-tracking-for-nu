@@ -52,6 +52,8 @@ export function Home() {
           {after.length > 0 && <ul className="rows">{after.map(row)}</ul>}
   </>;
   const ig = useOverview().data, had = !!ig?.connected && !!ig.stats, stuck = had && (!!ig.problem || Date.now() - ig.stats!.at > 3 * 864e5), live = had && !stuck, asOf = stuck ? new Date(ig.stats!.at).toLocaleDateString('en-IN', { day: 'numeric', month: 'long' }) : '', silent = can(me, 'money') && !resting ? quiet(deals) : [], mine = results.posts.filter((p) => p.igMediaId);
+  // Her numbers come first once there are any; the first steps then wait underneath.
+  const welcome = me?.owner && (!letter || prefs.letterOpened) && !reading && <Welcome />;
   return (
     <>
       <Head title={`${greeting()}, ${me?.name.split(' ')[0] ?? ''}`} action={<button className="btn solid" onClick={() => make('project', { stage: 'Planning' })}>New project</button>}>{long(now)}</Head>
@@ -59,7 +61,7 @@ export function Home() {
       {reading ? <Letter text={letter} onClose={() => { setReading(false); savePrefs({ letterOpened: true }); }} /> : letter && !prefs.letterOpened && <section className="notice"><p>There’s a letter for you.</p><button className="btn solid" onClick={() => setReading(true)}>Open it</button></section>}
       {!prefs.igLater && can(me, 'admin') && <ConnectCard onLater={() => { savePrefs({ igLater: true }); toast('You can connect any time from Profile, Settings'); }} />}
       {me?.owner && (!letter || prefs.letterOpened) && !reading && <LetterWaiting />}
-      {me?.owner && (!letter || prefs.letterOpened) && !reading && <Welcome />}
+      {ig && !live && welcome}
       <RestNudge />
       {stuck && <section className="notice stuck"><p>Instagram hasn’t sent new numbers since {asOf}.<small>Everything else works. You can add a post’s numbers from a screenshot meanwhile.</small></p><div className="actions"><button className="btn solid" onClick={() => go('insights/results/add')}>Add from a screenshot</button>{can(me, 'admin') && <button className="btn quiet" onClick={() => go('profile/settings')}>See why</button>}</div></section>}
       <AwayNote /><PlanNudge />
@@ -94,6 +96,7 @@ export function Home() {
           <ul className="brief-dos">{dos.sections.flatMap((x) => x.items.slice(0, 2).map((i, n) => <li key={x.title + n} className={x.tone}><span className="mark"><Icon name={x.tone === 'good' ? 'yes' : 'no'} /></span><p><span className="sr">{x.title}: </span>{i.text}</p></li>))}</ul></section>,
       }} />
       {stuck && !view.hidden.includes('numbers') && <><h2 className="as-of">Your Instagram, as of {asOf}</h2><div className="bento"><Hero o={ig!} posts={mine} /><Small o={ig!} /><Latest posts={mine} n={8} span={12} /><Watchers o={ig!} span={4} /><Formats o={ig!} span={4} /><Places o={ig!} by="city" title="Cities" span={4} /></div></>}
+      {(!ig || live) && welcome}
       <ArrangeHome />
     </>
   );

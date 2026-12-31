@@ -20,7 +20,7 @@ import { DeletedPage, Devices, SafetyPage, TwoStep } from '../areas/safety';
 import { Empty, Hint, Pair, count, fail } from '../parts';
 
 const pages = (me: Me | null) => ([['kit', 'Media kit', can(me, 'money')], ['links', 'Link page', can(me, 'money')], ['firsts', 'Firsts', !!me?.owner], ['voice', 'My voice', true], ['account', 'Your account', true], ['settings', 'Settings', can(me, 'admin')], ['safety', 'Safety', can(me, 'admin')], ['deleted', 'Recently deleted', true]] as [string, string, boolean][]).filter((x) => x[2]).map(([a, b]): [string, string] => [a, b]);
-function ProfileTabs({ at }: { at: string }) { return <div className="noprint"><Tabs base="profile" at={at} items={pages(useMe())} /></div>; }
+function ProfileTabs({ at }: { at: string }) { return <Tabs base="profile" at={at} items={pages(useMe())} />; }
 const tabs = (at: string) => <ProfileTabs at={at} />;
 export function Profile({ route }: { route: string[] }) {
   const open = pages(useMe()).map((x) => x[0]), at = open.includes(route[1]) ? route[1] : open.includes('kit') ? 'kit' : 'account';

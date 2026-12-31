@@ -175,3 +175,42 @@ main .dm-chat { display: flex; flex-direction: column; min-width: 0; padding: 0;
 .howto { margin: 0; padding-left: 22px; display: grid; gap: 14px; font-size: 16px; } .share-mark { width: 20px; height: 20px; vertical-align: -4px; fill: none; stroke: var(--accent); stroke-width: 1.6; stroke-linecap: round; stroke-linejoin: round; }
 .notice.stuck { flex-wrap: wrap; } .notice.stuck p { flex: 1 1 260px; } .notice.stuck small { display: block; font-weight: 420; color: var(--soft); font-size: 14px; } .notice.stuck .actions { margin: 0; } .as-of { margin: 22px 0 12px; font-size: 17px; }
 .shot { display: block; max-height: 240px; max-width: 100%; border-radius: 10px; border: 1px solid var(--line); margin-bottom: 12px; } .sheet h2.check { margin: 22px 0 12px; }
+
+/* The top of every screen: one dark band joined to the menu, so the page opens the way signing in does.
+   The band is a spread shadow cut to the header's height, which reaches both edges without widening the page. */
+.sidebar { z-index: 3; }
+main .head, main .head + .tabs { background: var(--night); box-shadow: 0 0 0 100vmax var(--night); animation: none; }
+main .head { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 2px 12px; margin-bottom: 18px; padding: 2px 0 18px; color: #fff; clip-path: inset(-100vmax -100vmax 0); }
+main .head:has(+ .tabs) { margin-bottom: 0; padding-bottom: 6px; }
+main .head h1 { font-size: 32px !important; font-weight: 660; letter-spacing: -.035em; line-height: 1.08; } main .head p { color: #a9c3c5; font-size: 14.5px; line-height: 1.4; margin-top: 5px; }
+main .head .btn { background: transparent; border-color: #4b7a82; color: #fff; } main .head .btn.solid { background: #ffbe4d; border-color: #ffbe4d; color: #2b1c00; box-shadow: none; } main .head .btn.quiet, main .head .ev-find { border-color: transparent; color: #cfe2e1; }
+@media (hover: hover) { main .head .btn:not(:disabled):hover { background: #14444d; border-color: #6d979d; } main .head .btn.solid:not(:disabled):hover { background: #ffcd74; border-color: #ffcd74; } }
+main .head + .tabs { gap: 22px; margin-bottom: 16px; padding-block: 0; clip-path: inset(-1px -100vmax 0); }
+main .head + .tabs a { padding: 11px 0 12px; border-radius: 0; font-size: 15px; color: #a9c3c5; box-shadow: none; } main .head + .tabs a:hover { color: #fff; } main .head + .tabs [aria-current] { background: none; color: #fff; box-shadow: inset 0 -3px #ffbe4d; }
+main .head :focus-visible, main .head + .tabs :focus-visible { outline-color: #ffbe4d; } main .head + .tabs :focus-visible { outline-offset: -3px; }
+main > :has(~ .head), main > :has(~ div > .head) { position: relative; z-index: 1; }
+.samplebar:has(~ .head), .samplebar:has(~ div > .head) { background: #14444d; color: #bcd2d3; } .samplebar:has(~ .head) .btn, .samplebar:has(~ div > .head) .btn { color: #fff; }
+
+/* Filters choose what is listed; they stay lighter than the tabs above them */
+.filters button { border-radius: 99px; padding: 0 14px; } .filters button[aria-pressed=true] { background: var(--wash); border-color: var(--accent); color: var(--wash-ink); font-weight: 620; } .filters button[aria-pressed=true] b { opacity: 1; }
+
+/* Every other choice that is switched on uses the same colours */
+.btn[aria-pressed=true], .btn[aria-pressed=true]:hover, .speeds [aria-pressed=true], .kept-loops [aria-pressed=true], .choice input:checked + span, nav.tool-nav [aria-current] { background: var(--wash); border-color: var(--accent); color: var(--wash-ink); } nav.tool-nav a { border-radius: 99px; }
+/* A number that counts up is wrapped in a span, which must not take the small label's style */
+.hero-tabs b span:first-child, .kpis b span:first-child { display: inline; font-size: inherit; color: inherit; }
+
+/* Panels: a clear title, then the content */
+main section { border-radius: 14px; } main > .rows, main > div > .rows, .stats, .kpis, .cards .row, .pick, .month { border-radius: 14px; }
+main section > h2, .panel h2, main section > header h2 { font-size: 17px; font-weight: 660; letter-spacing: -.016em; }
+.stats dd { letter-spacing: -.035em; font-weight: 640; } .next-card strong { font-size: 26px; letter-spacing: -.03em; }
+@media (min-width: 1180px) { .shelf { grid-auto-columns: minmax(0, 190px); } }
+
+@media (max-width: 899px) {
+  /* The title gets the whole first line; the button sits beside the sentence under it */
+  main .head > div:not(.ev-acts), main .head > .ev-acts { display: contents; }
+  main .head h1 { grid-area: 1 / 1; align-self: center; overflow-wrap: anywhere; } main .head .ev-find { grid-area: 1 / 2; justify-self: end; margin-right: -8px; }
+  main .head p { grid-column: 1; grid-row: 2; align-self: center; margin: 0; } main .head p:last-of-type:not(:has(~ *)) { padding-right: 0; } main .head > .ev-acts > :not(.ev-find) { grid-area: 2 / 2; align-self: center; justify-self: end; }
+  button.ev-plus { border-radius: 50%; }
+  .people th:first-child { width: auto; }
+  .pick { padding: 14px 16px; } .pick > p { flex: 1 0 100%; font-size: 14px; } .picked { min-width: 0; }
+}
