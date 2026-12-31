@@ -7,7 +7,7 @@ const parts = share ? all.filter((_, i) => i % Number(share[2]) === Number(share
 // Eight browsers at a time: more than that and slow starts look like failures.
 const waiting = [...parts], codes: number[] = [];
 const check = (p: string) => new Promise<number>((done) => {
-  const c = spawn(process.execPath, [path.join(import.meta.dirname, 'parts.ts'), p], { stdio: ['ignore', 'pipe', 'pipe'] });
+  const c = spawn(process.execPath, [path.join(import.meta.dirname, 'parts.ts'), p], { stdio: ['ignore', 'pipe', 'pipe'], env: { ...process.env, NODE_ENV: 'test' } });
   let out = ''; c.stdout.on('data', (d) => { out += d; }); c.stderr.on('data', (d) => { out += d; });
   c.on('close', (code) => { console.log(`\n${p}\n${out.trimEnd()}`); done(code ?? 1); });
 });

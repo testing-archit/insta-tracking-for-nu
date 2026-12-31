@@ -1,0 +1,21 @@
+# Asks the live site whether it is up, from outside the server. When it isn't, this run fails and GitHub emails whoever
+# last changed this schedule. It only starts once this file is on the main branch.
+# GitHub may run it late, and pauses it after 60 days without a push to a public repository.
+name: Is it up?
+on:
+  schedule:
+    - cron: '7,37 * * * *'
+  workflow_dispatch:
+permissions: {}
+jobs:
+  up:
+    runs-on: ubuntu-latest
+    timeout-minutes: 8
+    steps:
+      - name: Ask three times, a minute apart
+        run: |
+          for try in 1 2 3; do
+            if curl -fsS --max-time 20 https://avni.architgupta.tech/api/health | grep -q '"ok":true'; then echo "It's up."; exit 0; fi
+            echo "No answer on try $try."; [ "$try" = 3 ] || sleep 60
+          done
+          echo "::error::The studio isn't answering."; exit 1

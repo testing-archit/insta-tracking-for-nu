@@ -23,7 +23,7 @@ export const DEFAULT_TRANSCRIBE_BUDGET = Number(env.TRANSCRIBE_MONTHLY_BUDGET_US
 export const DEFAULT_BUDGET = Number(env.AI_MONTHLY_BUDGET_USD || 3);
 export const IG = {
   appId: env.META_APP_ID || '', secret: env.META_APP_SECRET || '', configId: env.META_CONFIG_ID || '', hook: env.META_WEBHOOK_TOKEN || '', testToken: (env.INSTAGRAM_TEST_TOKEN || '').trim(), version: env.INSTAGRAM_API_VERSION || 'v27.0',
-  graph: env.INSTAGRAM_GRAPH_URL || 'https://graph.facebook.com', authorize: 'https://www.facebook.com/dialog/oauth',
+  graph: env.INSTAGRAM_GRAPH_URL || (env.NODE_ENV === 'test' ? 'http://127.0.0.1:9' : 'https://graph.facebook.com') /* tests can never reach the real one */, authorize: 'https://www.facebook.com/dialog/oauth',
   redirect: `${PUBLIC_URL}/api/instagram/callback`,
 };
 

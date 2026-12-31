@@ -52,7 +52,7 @@ const insta = http.createServer(async (req, res) => {
 });
 await new Promise<void>((r) => insta.listen(0, '127.0.0.1', r));
 const graph = `http://127.0.0.1:${(insta.address() as net.AddressInfo).port}`;
-const env = { ...process.env, DATA_DIR: dir, PORT: String(port), PUBLIC_URL: url, NODE_ENV: 'test', ADMIN_EMAILS: 'singer@example.com', RETRY_MS: '20', GEMINI_API_KEY: '', DEEPGRAM_API_KEY: '', ...(online ? { META_APP_ID: '1', META_APP_SECRET: 'stand-in', META_CONFIG_ID: '2', INSTAGRAM_GRAPH_URL: graph } : { META_APP_ID: '', META_APP_SECRET: '', META_CONFIG_ID: '' }) };
+const env = { ...process.env, DATA_DIR: dir, PORT: String(port), PUBLIC_URL: url, NODE_ENV: 'test', ADMIN_EMAILS: 'singer@example.com', RETRY_MS: '20', GEMINI_API_KEY: '', DEEPGRAM_API_KEY: '', INSTAGRAM_TEST_TOKEN: '', META_WEBHOOK_TOKEN: '', BACKUP_URL: '', ...(online ? { META_APP_ID: '1', META_APP_SECRET: 'stand-in', META_CONFIG_ID: '2', INSTAGRAM_GRAPH_URL: graph } : { META_APP_ID: '', META_APP_SECRET: '', META_CONFIG_ID: '', INSTAGRAM_GRAPH_URL: '' }) };
 const server = spawn(process.execPath, ['--disable-warning=ExperimentalWarning', path.join(import.meta.dirname, 'server.ts')], { env, stdio: ['ignore', 'ignore', 'pipe'] });
 let log = ''; server.stderr.on('data', (d) => { log += d; });
 for (let i = 0; i < 80; i++) { try { await fetch(`${local}/api/health`); break; } catch { await new Promise((r) => setTimeout(r, 100)); } }

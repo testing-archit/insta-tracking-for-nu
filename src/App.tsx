@@ -20,6 +20,7 @@ import { useOverview } from './screens/Pulse';
 import { Profile } from './screens/Profile';
 import { SignIn } from './screens/SignIn';
 import { Team } from './screens/Team';
+import { Unfinished } from './areas/safety-uploads';
 
 const SHEETS = { idea: IdeaSheet, song: SongSheet, deal: DealSheet, invoice: InvoiceSheet, experiment: ExperimentSheet };
 type SheetKind = keyof typeof SHEETS;
@@ -93,6 +94,7 @@ export function App() {
         <main>
           {status === 'offline' && <p className="offline" role="status">{unsent ? `No connection. ${unsent} ${unsent === 1 ? 'change is' : 'changes are'} saved here and will sync later.` : 'No connection. You can keep working.'}</p>}
           {refused.length > 0 && <p className="offline" role="alert">Something you just changed is only on this device: the server could not save it. Shorten very long text, then change it again.</p>}
+          <Unfinished />
           {path !== 'instagram' && <SampleBar home={path === 'home'} />}
           <Screen key={route.slice(0, 3).join('/')} route={route} />
         </main>

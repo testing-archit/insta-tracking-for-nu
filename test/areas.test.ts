@@ -22,3 +22,8 @@ test('only admins can get reminders, which can name brand payments', async () =>
   const cookie = await t.member(['post', 'inbox', 'money', 'agents']);
   for (const [m, u] of [['GET', '/api/reminders'], ['POST', '/api/reminders'], ['POST', '/api/reminders/test']]) assert.equal((await t.call(m, u, m === 'POST' ? {} : undefined, { cookie })).status, 403);
 });
+test('tests can’t reach the real Instagram, whatever is in .env', async () => {
+  const { execFileSync } = await import('node:child_process'), { INSTAGRAM_GRAPH_URL: _, INSTAGRAM_TEST_TOKEN: __, ...env } = process.env;
+  const out = execFileSync(process.execPath, ['-e', "import('./server/config.ts').then((c) => console.log(JSON.stringify([c.IG.graph, c.IG.testToken])))"], { env: { ...env, NODE_ENV: 'test' }, encoding: 'utf8' });
+  assert.deepEqual(JSON.parse(out), ['http://127.0.0.1:9', '']);
+});

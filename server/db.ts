@@ -62,7 +62,7 @@ export function keepVersion(projectId: string, note: string, from?: object) {
 }
 
 /** Takes the phone's changes, returns everything it has not seen. The newest edit of a record wins. */
-export function sync(since: unknown, changes: unknown[], hidden: Kind[] = []) {
+export function sync(since: unknown, changes: unknown[], hidden: Kind[] = [], after?: (it: AnyItem, old: any) => void) {
   let seq = maxSeq();
   const from = Number.isInteger(since) && (since as number) <= seq ? (since as number) : 0;
   const lost: object[] = [], refused: { id: string; why: string }[] = [];
@@ -87,18 +87,20 @@ export function sync(since: unknown, changes: unknown[], hidden: Kind[] = []) {
       }
       // Restoring a deleted record sends it whole, so the tombstone can be small.
       write(it, ++seq);
+      after?.(it, cur && JSON.parse(cur.data));
     }
   });
   const items = all<{ data: string }>('SELECT data FROM items WHERE seq > ? ORDER BY seq', from).map((r) => JSON.parse(r.data)).filter((x) => !hidden.includes(x.kind));
   return { seq, items: [...lost, ...items], refused };
 }
 
-export function backup() {
+/** Named after the day, or after why it was made. */
+export function backup(why = '') {
   const dir = path.join(DATA, 'backups');
   fs.mkdirSync(dir, { recursive: true, mode: 0o700 });
-  const file = path.join(dir, `avni-${new Date().toISOString().slice(0, 10)}.db`);
+  const file = path.join(dir, why ? `${why}-${new Date().toISOString().slice(0, 19).replace(/:/g, '-')}.db` : `avni-${new Date().toISOString().slice(0, 10)}.db`);
   fs.rmSync(file, { force: true });
   db.prepare('VACUUM INTO ?').run(file);
-  for (const old of fs.readdirSync(dir).filter((f) => /^avni-.*\.db$/.test(f)).sort().slice(0, -14)) fs.rmSync(path.join(dir, old));
+  for (const [name, keep] of [[/^avni-.*\.db$/, 14], [/^before-restore-.*\.db$/, 3]] as const) for (const old of fs.readdirSync(dir).filter((f) => name.test(f)).sort().slice(0, -keep)) fs.rmSync(path.join(dir, old));
   return file;
 }
