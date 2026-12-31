@@ -72,6 +72,6 @@ Any Linux machine with Docker, 1 GB of free memory or swap to spare, and an HTTP
 
 Update: copy the new files and run step 3 again. Data is in the `avni-data` volume.
 
-- **Backups:** nightly ones stay in the same volume, so copy `/data/backups` off the machine too. They hold the database, not recordings. `/data/secret.key` is needed to keep the Instagram connection after a move; without it, connect again.
+- **Backups:** nightly ones stay in the same volume. To keep an encrypted copy elsewhere, set the `BACKUP_` lines in `.env.example`, or download one under Profile, Safety, which is also where a backup is put back. `node server/index.ts unlock <file> <out>` opens one by hand. They hold the database; recordings only go along with `BACKUP_FILES=yes`. `/data/secret.key` is needed to keep the Instagram connection after a move; without it, connect again.
 - **Moving:** stop the app, copy the whole data folder, start it there.
 - **Cloud Run:** its disk is wiped on restart, so it doesn't suit this app as it is.

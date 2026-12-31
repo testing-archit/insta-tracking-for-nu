@@ -14,12 +14,13 @@ export function Password({ label, value, onChange, fresh, hint, autoFocus }: { l
 interface Invite { email: string; name: string; role: string; back: boolean }
 export function SignIn({ onIn, photo }: { onIn: (me: Me) => void; photo: boolean }) {
   const [code, setCode] = useState(() => /^#invite=([\w-]+)/.exec(location.hash)?.[1] ?? ''), [invite, setInvite] = useState<Invite | null>(null);
-  const [email, setEmail] = useState(''), [name, setName] = useState(''), [pass, setPass] = useState(''), [error, setError] = useState(''), [busy, setBusy] = useState(false), [forgot, setForgot] = useState(false);
+  const [email, setEmail] = useState(''), [name, setName] = useState(''), [pass, setPass] = useState(''), [error, setError] = useState(''), [busy, setBusy] = useState(false), [forgot, setForgot] = useState(false), [asked, setAsked] = useState(false), [digits, setDigits] = useState('');
   useEffect(() => { if (code) post<Invite>('/api/invite', { invite: code }).then((i) => { setInvite(i); setName(i.name); }).catch((e) => { setError((e as Error).message); setCode(''); history.replaceState(null, '', '/'); }); }, []);
   const submit = async (e: FormEvent) => {
     e.preventDefault(); setBusy(true); setError('');
     try {
-      const { me } = await post<{ me: Me }>(invite ? '/api/join' : '/api/login', invite ? { invite: code, name, password: pass } : { email, password: pass });
+      const { me, needs } = await post<{ me: Me; needs?: string }>(invite ? '/api/join' : '/api/login', invite ? { invite: code, name, password: pass } : { email, password: pass, ...(asked ? { code: digits } : {}) });
+      if (needs) { setAsked(true); setBusy(false); return; }
       if (invite) history.replaceState(null, '', '/');
       onIn(me);
     } catch (err) { setError((err as Error).message); setBusy(false); }
@@ -37,11 +38,12 @@ export function SignIn({ onIn, photo }: { onIn: (me: Me) => void; photo: boolean
             <Password label="New password" fresh value={pass} onChange={setPass} hint="At least 8 characters" autoFocus />
           </> : <>
             <div className="field"><label htmlFor="email">Email</label><input id="email" type="email" inputMode="email" autoComplete="username" autoCapitalize="none" value={email} onChange={(e) => setEmail(e.target.value)} required autoFocus /></div>
-            <Password label="Password" value={pass} onChange={setPass} />
+            <Password label="Password" value={pass} onChange={(v) => { setPass(v); setAsked(false); }} />
+            {asked && <div className="field"><label htmlFor="code">Code from your authenticator app</label><input id="code" autoComplete="one-time-code" autoCapitalize="characters" value={digits} onChange={(e) => setDigits(e.target.value)} required autoFocus /><p className="hint">Six numbers. A recovery code works too.</p></div>}
           </>}
           {error && <p className="error" role="alert">{error}</p>}
           <button className="btn solid big" disabled={busy}>{busy ? 'One moment…' : invite ? 'Save and open the studio' : 'Sign in'}</button>
-          {!invite && <><button type="button" className="btn quiet" aria-expanded={forgot} onClick={() => setForgot(!forgot)}>Forgot your password?</button>{forgot && <p className="hint">Ask an admin of the studio to open Team, choose your name and make you a new password link.</p>}</>}
+          {!invite && <><button type="button" className="btn quiet" aria-expanded={forgot} onClick={() => setForgot(!forgot)}>Forgot your password?</button>{forgot && <p className="hint">Ask an admin of the studio to open Team, choose your name and make you a new password link. It also turns off two-step sign-in.</p>}</>}
         </form>}
       </div>
     </main>

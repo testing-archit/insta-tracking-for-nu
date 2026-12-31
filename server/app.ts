@@ -9,6 +9,7 @@ import { tasks, voice } from './ai/tasks.ts';
 import { DATA, DIST, MAX_STORAGE, plain, Problem, PUBLIC_URL, SECURE } from './config.ts';
 import { all, allItems, db, delSetting, getItem, keepVersion, one, run, sync, tx } from './db.ts';
 import * as areas from './areas/index.ts';
+import { changed, watch } from './areas/safety-log.ts';
 import * as files from './files.ts';
 import * as agents from './agents.ts';
 import * as ig from './instagram.ts';
@@ -67,13 +68,13 @@ const routes: Route[] = [
   ['POST', /^\/api\/team\/([\w-]+)$/, ({ me, p, body }) => people.change(me, p[0], body), 'admin'],
   ['POST', /^\/api\/team\/([\w-]+)\/link$/, ({ p }) => people.relink(p[0]), 'admin'],
   ['DELETE', /^\/api\/team\/([\w-]+)$/, ({ me, p }) => people.removePerson(me, p[0]), 'admin'],
-  ['POST', /^\/api\/sync$/, ({ me, body }) => { if (!Array.isArray(body.changes) || body.changes.length > 5000) throw new Problem(400, 'Bad request'); return { ...sync(body.since, body.changes, hiddenKinds(me)), me, letter: me.owner ? letter() : '' }; }],
+  ['POST', /^\/api\/sync$/, ({ me, body }) => { if (!Array.isArray(body.changes) || body.changes.length > 5000) throw new Problem(400, 'Bad request'); return { ...sync(body.since, body.changes, hiddenKinds(me), changed(me)), me, letter: me.owner ? letter() : '' }; }],
 
   ['GET', /^\/api\/versions\/([\w-]+)$/, ({ p }) => all('SELECT id, at, note, data FROM versions WHERE project_id = ? ORDER BY id DESC', p[0]).map((v) => ({ ...v, data: JSON.parse(v.data) }))],
   ['POST', /^\/api\/versions\/([\w-]+)$/, ({ p, body }) => { keepVersion(p[0], String(body.note ?? '')); return { ok: true }; }],
 
   ['GET', /^\/api\/files$/, ({ me }) => ({ files: files.allFiles().filter((f) => !lockedFile(me, f.id)).map(files.view), used: files.stored(), max: MAX_STORAGE })],
-  ['POST', /^\/api\/files$/, ({ body }) => files.begin(body.name, body.size)],
+  ['POST', /^\/api\/files$/, ({ me, body }) => files.begin(body.name, body.size, '', typeof body.print === 'string' ? body.print.slice(0, 100) : '', me.id)],
   ['GET', /^\/api\/files\/([\w-]+)$/, ({ p }) => files.view(files.need(p[0]))],
   ['PUT', /^\/api\/files\/([\w-]+)$/, async ({ req, p, q }) => { const f = await files.append(req, p[0], Number(q.get('offset'))); if (f.status === 'processing' && f.type !== 'image') autoTranscribe(f.id); return files.view(f); }],
   ['DELETE', /^\/api\/files\/([\w-]+)$/, ({ p }) => { files.erase(p[0]); return { ok: true }; }],
@@ -224,7 +225,9 @@ export const server = http.createServer(async (req, res) => {
       if (route.startsWith('/api/files/') && lockedFile(me, p[0])) throw new Problem(403, NOT_YOURS);
     }
     if (method === 'DELETE' && req.headers['x-avni'] !== '1') throw new Problem(400, 'Bad request');
-    const out = await hit[2]({ req, res, q: url.searchParams, p, me: me!, body: method === 'POST' ? await readJson(req) : null });
+    const body = method === 'POST' ? await readJson(req) : null, done = watch(me, method, route, body);
+    const out = await hit[2]({ req, res, q: url.searchParams, p, me: me!, body });
+    done();
     if (!res.headersSent) send(res, 200, out);
   } catch (e) {
     if (!(e instanceof Problem) && !(e instanceof URIError)) console.error(plain(e), e instanceof Error ? e.stack?.split('\n')[1] : '');

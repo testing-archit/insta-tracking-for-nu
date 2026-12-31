@@ -4,11 +4,13 @@ import fs from 'node:fs';
 import path from 'node:path';
 import type { IncomingMessage, ServerResponse } from 'node:http';
 import { can, isAccess, type Access, type Me, type Role } from '../shared/access.ts';
-import { DATA, Problem, PUBLIC_URL, ROOT, SECURE, sha } from './config.ts';
+import { DATA, Problem, PUBLIC_URL, ROOT, seal, SECURE, sha, unseal } from './config.ts';
+import { check, clean, newSecret, recovery } from './areas/safety-codes.ts';
+import { log } from './areas/safety-log.ts';
 import { all, getSetting, newId, one, run, setSetting, tx } from './db.ts';
 
 const DAY = 864e5, SESSION = 180 * DAY, LINK = 7 * DAY;
-interface Row { id: string; email: string; name: string; role: Role; access: string; owner: number; pass: string | null; link: string | null; link_until: number | null; created: number; joined: number | null; seen: number | null }
+interface Row { id: string; email: string; name: string; role: Role; access: string; owner: number; pass: string | null; link: string | null; link_until: number | null; created: number; joined: number | null; seen: number | null; totp: string | null; totp_new: string | null; totp_last: number; recovery: string }
 const toMe = (u: Row): Me => ({ id: u.id, name: u.name, email: u.email, role: u.role, access: (JSON.parse(u.access) as unknown[]).filter(isAccess), owner: !!u.owner });
 const byId = (id: string) => { const u = one<Row>('SELECT * FROM users WHERE id = ?', id); if (!u) throw new Problem(404, 'That person is no longer on the team.'); return u; };
 const cleanEmail = (x: unknown) => { const e = typeof x === 'string' ? x.trim().toLowerCase() : ''; if (e.length > 200 || !/^[^\s@<>"',;]+@[^\s@<>"',;]+\.[^\s@<>"',;]+$/.test(e)) throw new Problem(400, 'That doesn’t look like an email address.'); return e; };
@@ -28,8 +30,8 @@ function matches(pass: unknown, stored: string | null | undefined) {
 const tries = new Map<string, { n: number; at: number }>();
 const addr = (req: IncomingMessage) => String(req.headers['x-forwarded-for'] ?? '').split(',').pop()!.trim() || req.socket.remoteAddress || '';
 /** Eight wrong tries from one place, or thirty against one account, and it closes for 15 minutes. */
-function guard(req: IncomingMessage, who: string, ok: () => boolean, message: string) {
-  const keys: [string, number][] = [[addr(req), 8], ...(who ? [[`for ${who.slice(0, 200)}`, 30] as [string, number]] : [])];
+function guard(req: IncomingMessage, who: string, ok: () => boolean, message: string, only?: [string, number][]) {
+  const keys: [string, number][] = only ?? [[addr(req), 8], ...(who ? [[`for ${who.slice(0, 200)}`, 30] as [string, number]] : [])];
   for (const [k, max] of keys) { const t = tries.get(k); if (t && Date.now() - t.at > 15 * 60_000) tries.delete(k); else if (t && t.n >= max) throw new Problem(429, 'Too many tries. Wait 15 minutes, then try again.'); }
   if (ok()) { for (const [k] of keys) tries.delete(k); return; }
   for (const [k] of keys) { const c = tries.get(k) ?? { n: 0, at: Date.now() }; c.n++; tries.set(k, c); }
@@ -42,17 +44,18 @@ export const confirm = (req: IncomingMessage, me: Me, pass: unknown, message: st
 // Sessions
 const cookieOf = (req: IncomingMessage) => /(?:^|;\s*)avni=([\w-]+)/.exec(req.headers.cookie ?? '')?.[1];
 const setCookie = (res: ServerResponse, v: string, ms: number) => res.setHeader('Set-Cookie', `avni=${v}; Path=/; HttpOnly; SameSite=Lax; Max-Age=${ms / 1000}${SECURE ? '; Secure' : ''}`);
-function start(res: ServerResponse, userId: string) {
+const deviceOf = (req: IncomingMessage) => { const u = String(req.headers['user-agent'] ?? ''), at = /iPhone/.test(u) ? 'iPhone' : /iPad/.test(u) ? 'iPad' : /Android/.test(u) ? 'Android' : /Mac OS/.test(u) ? 'Mac' : /Windows/.test(u) ? 'Windows' : /Linux/.test(u) ? 'Linux' : '', by = /Edg\//.test(u) ? 'Edge' : /Firefox|FxiOS/.test(u) ? 'Firefox' : /Chrome|CriOS/.test(u) ? 'Chrome' : /Safari/.test(u) ? 'Safari' : ''; return [by, at].filter(Boolean).join(' on ') || 'Unknown device'; };
+function start(req: IncomingMessage, res: ServerResponse, userId: string) {
   const token = crypto.randomBytes(32).toString('base64url');
   run('DELETE FROM sessions WHERE expires < ?', Date.now());
-  run('INSERT INTO sessions VALUES (?, ?, ?)', sha(token), userId, Date.now() + SESSION);
+  run('INSERT INTO sessions (hash, user_id, expires, device, started, seen) VALUES (?, ?, ?, ?, ?, ?)', sha(token), userId, Date.now() + SESSION, deviceOf(req), Date.now(), Date.now());
   setCookie(res, token, SESSION);
 }
 /** Who is asking. Role and access are read fresh each time, so a change counts from the next tap. */
 export function whoIs(req: IncomingMessage): Me | null {
   const c = cookieOf(req), u = c ? one<Row>('SELECT u.* FROM sessions s JOIN users u ON u.id = s.user_id WHERE s.hash = ? AND s.expires > ?', sha(c), Date.now()) : undefined;
   if (!u) return null;
-  if (Date.now() - (u.seen ?? 0) > 60_000) run('UPDATE users SET seen = ? WHERE id = ?', Date.now(), u.id);
+  if (Date.now() - (u.seen ?? 0) > 60_000) { run('UPDATE users SET seen = ? WHERE id = ?', Date.now(), u.id); run('UPDATE sessions SET seen = ? WHERE hash = ?', Date.now(), sha(c!)); }
   return toMe(u);
 }
 /** Someone who keeps coming back stays signed in. */
@@ -62,8 +65,9 @@ export function extend(req: IncomingMessage, res: ServerResponse) {
 }
 export function login(req: IncomingMessage, res: ServerResponse, body: any) {
   const email = typeof body.email === 'string' ? body.email.trim().toLowerCase().slice(0, 200) : '', u = one<Row>('SELECT * FROM users WHERE email = ?', email);
-  guard(req, email, () => matches(body.password, u?.pass), 'That email and password don’t match. Check both and try again.');
-  start(res, u!.id);
+  try { guard(req, email, () => matches(body.password, u?.pass), 'That email and password don’t match. Check both and try again.'); } catch (e) { if (u?.pass) log(null, 'Wrong password for an account', u.name, `wrong-${u.id}`); throw e; }
+  if (u!.totp) { if (!body.code) return { needs: 'code' }; checkCode(u!, body.code); }
+  start(req, res, u!.id); log(toMe(u!), 'Signed in', deviceOf(req));
   return { me: toMe(u!) };
 }
 export function logout(req: IncomingMessage, res: ServerResponse) { run('DELETE FROM sessions WHERE hash = ?', sha(cookieOf(req)!)); setCookie(res, '', 0); return { ok: true }; }
@@ -71,9 +75,42 @@ export function changePassword(req: IncomingMessage, res: ServerResponse, me: Me
   const next = newPass(body.next);
   confirm(req, me, body.current, 'Your current password is not right.');
   tx(() => { run('UPDATE users SET pass = ?, link = NULL, link_until = NULL WHERE id = ?', next, me.id); run('DELETE FROM sessions WHERE user_id = ?', me.id); });
-  start(res, me.id);
+  start(req, res, me.id); log(me, 'Changed their password');
   return { ok: true };
 }
+
+// Two-step sign-in: a code from her authenticator app after the password. A password link turns it off, so nobody is locked out for good.
+const useStep = (id: string, step: number) => run('UPDATE users SET totp_last = ? WHERE id = ?', step, id);
+/** Takes a code from the app, or one of the recovery codes, which then stops working. */
+function checkCode(u: Row, code: unknown) {
+  guard(null as never, '', () => {
+    const step = check(unseal(u.totp!), code, u.totp_last); if (step) { useStep(u.id, step); return true; }
+    const left: string[] = JSON.parse(u.recovery), used = sha(clean(code)); if (clean(code).length !== 10 || !left.includes(used)) return false;
+    run('UPDATE users SET recovery = ? WHERE id = ?', JSON.stringify(left.filter((x) => x !== used)), u.id); log(toMe(u), 'Used a recovery code', `${left.length - 1} left`); return true;
+  }, 'That code isn’t right, or it has run out. Try the newest one.', [[`code ${u.id}`, 10]]);
+}
+export const twoStep = (me: Me) => { const u = byId(me.id); return { on: !!u.totp, left: (JSON.parse(u.recovery) as string[]).length }; };
+export function startTwoStep(req: IncomingMessage, me: Me, body: any) {
+  confirm(req, me, body.password, 'That password is not right.');
+  if (byId(me.id).totp) throw new Problem(409, 'Two-step sign-in is already on.');
+  const secret = newSecret(); run('UPDATE users SET totp_new = ? WHERE id = ?', seal(secret), me.id);
+  return { secret, link: `otpauth://totp/${encodeURIComponent(`Avni’s Studio:${me.email}`)}?secret=${secret}&issuer=${encodeURIComponent('Avni’s Studio')}` };
+}
+export function finishTwoStep(me: Me, body: any) {
+  const u = byId(me.id); if (!u.totp_new) throw new Problem(409, 'Start again, so there is a key to check against.');
+  let step = 0; guard(null as never, '', () => !!(step = check(unseal(u.totp_new!), body.code)), 'That code isn’t right. Check that the key was copied whole and use the newest code.', [[`new code ${u.id}`, 10]]);
+  const r = recovery(); run('UPDATE users SET totp = totp_new, totp_new = NULL, totp_last = ?, recovery = ? WHERE id = ?', step, JSON.stringify(r.kept), me.id); log(me, 'Turned on two-step sign-in');
+  return { codes: r.shown, ...twoStep(me) };
+}
+export function stopTwoStep(req: IncomingMessage, me: Me, body: any) {
+  confirm(req, me, body.password, 'That password is not right.'); const u = byId(me.id); if (u.totp) checkCode(u, body.code);
+  run("UPDATE users SET totp = NULL, totp_new = NULL, recovery = '[]' WHERE id = ?", me.id); log(me, 'Turned off two-step sign-in'); return twoStep(me);
+}
+// Signed-in devices. A session's hash never leaves the server, only the start of it.
+export const sessions = (req: IncomingMessage, me: Me) => { const mine = sha(cookieOf(req)!); return all<{ hash: string; device: string; started: number | null; seen: number | null }>('SELECT hash, device, started, seen FROM sessions WHERE user_id = ? AND expires > ? ORDER BY seen DESC', me.id, Date.now()).map((s) => ({ id: s.hash.slice(0, 16), device: s.device || 'Signed in before this list existed', started: s.started, seen: s.seen, here: s.hash === mine })); };
+export function endSession(req: IncomingMessage, me: Me, id: string) { run('DELETE FROM sessions WHERE user_id = ? AND substr(hash, 1, 16) = ? AND hash <> ?', me.id, id, sha(cookieOf(req)!)); log(me, 'Signed out another device'); return sessions(req, me); }
+export function endOthers(req: IncomingMessage, me: Me) { run('DELETE FROM sessions WHERE user_id = ? AND hash <> ?', me.id, sha(cookieOf(req)!)); log(me, 'Signed out all other devices'); return sessions(req, me); }
+export function signOutPerson(me: Me, id: string) { if (byId(id).id === me.id) throw new Problem(400, 'To sign out your own devices, use Your account.'); run('DELETE FROM sessions WHERE user_id = ?', id); return team(); }
 
 // Links: one for each new person, or for a forgotten password. Only a hash is kept, so a lost link is replaced, not looked up.
 const GONE = 'This link has been used or has run out. Ask an admin for a new one.';
@@ -92,13 +129,13 @@ export function join(req: IncomingMessage, res: ServerResponse, body: any) {
   const u = byLink(body.invite);
   guard(req, '', () => !!u, GONE);
   const name = cleanName(body.name), pass = newPass(body.password), id = u!.id;
-  tx(() => { run('UPDATE users SET name = ?, pass = ?, link = NULL, link_until = NULL, joined = COALESCE(joined, ?) WHERE id = ?', name, pass, Date.now(), id); run('DELETE FROM sessions WHERE user_id = ?', id); });
-  start(res, id);
+  tx(() => { run('UPDATE users SET name = ?, pass = ?, link = NULL, link_until = NULL, totp = NULL, totp_new = NULL, recovery = ?, joined = COALESCE(joined, ?) WHERE id = ?', name, pass, '[]', Date.now(), id); run('DELETE FROM sessions WHERE user_id = ?', id); });
+  start(req, res, id); log(toMe(byId(id)), u!.pass ? 'Chose a new password with a link' : 'Joined the studio', u!.totp ? 'This turned off their two-step sign-in' : '');
   return { me: toMe(byId(id)) };
 }
 
 // The team, for admins
-export const team = () => ({ online: SECURE, people: all<Row>('SELECT * FROM users ORDER BY owner DESC, role, created').map((u) => ({ ...toMe(u), joined: !!u.pass, seen: u.seen, linkUntil: u.link && u.link_until! > Date.now() ? u.link_until : null })) });
+export const team = () => ({ online: SECURE, people: all<Row>('SELECT * FROM users ORDER BY owner DESC, role, created').map((u) => ({ ...toMe(u), twoStep: !!u.totp, joined: !!u.pass, seen: u.seen, linkUntil: u.link && u.link_until! > Date.now() ? u.link_until : null })) });
 export function invite(body: any) {
   const email = cleanEmail(body.email), name = cleanName(body.name), id = newId();
   if (one('SELECT 1 FROM users WHERE email = ?', email)) throw new Problem(409, 'Someone with that email is already on the team.');

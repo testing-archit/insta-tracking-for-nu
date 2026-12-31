@@ -24,15 +24,17 @@ export const original = (f: FileRow) => path.join(dirOf(f.id), `original.${extOf
 export const stored = () => one<{ n: number }>('SELECT COALESCE(SUM(size), 0) AS n FROM files')!.n;
 export const need = (id: string) => { const f = getFile(id); if (!f) throw new Problem(404, 'That file no longer exists.'); return f; };
 
-export function begin(name: unknown, size: unknown, from = '') {
+export function begin(name: unknown, size: unknown, from = '', print = '', by = '') {
   if (typeof name !== 'string' || !Number.isInteger(size) || (size as number) < 1) throw new Problem(400, 'That file could not be read.');
+  // The same file from the same person carries on where it stopped.
+  const half = print && one('SELECT * FROM files WHERE status = ? AND print = ? AND size = ? AND added_by = ?', 'uploading', print, size as number, by); if (half) return read(half);
   const n = size as number, safe = name.replace(/[\u0000-\u001f/\\]/g, '_').slice(-180), t = TYPES[extOf(safe)];
   if (!t) throw new Problem(415, 'That kind of file isn’t supported. Try a video, audio, photo or PDF.');
   if (n > MAX_FILE) throw new Problem(413, `Files can be up to ${Math.round(MAX_FILE / 1e6)} MB. Export a smaller version and try again.`);
   if (stored() + n > MAX_STORAGE) throw new Problem(507, `Storage is full (${Math.round(MAX_STORAGE / 1e9)} GB). Delete some recordings, then try again.`);
   const id = newId();
   fs.mkdirSync(dirOf(id), { recursive: true });
-  run('INSERT INTO files (id, name, mime, type, size, made_from, created) VALUES (?, ?, ?, ?, ?, ?, ?)', id, safe, t[0], t[1], n, from, Date.now());
+  run('INSERT INTO files (id, name, mime, type, size, made_from, created, print, added_by) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)', id, safe, t[0], t[1], n, from, Date.now(), print, by);
   return need(id);
 }
 const writing = new Set<string>();
@@ -74,6 +76,8 @@ handle('prepare', async (job) => {
   } catch (e) { run("UPDATE files SET status = 'broken', error = ? WHERE id = ?", (e as Error).message.slice(0, 300), f.id); throw e; }
 }, 2);
 
+/** Uploads this person started that nothing has arrived for in a while. */
+export const unfinished = (by: string) => all("SELECT * FROM files WHERE status = 'uploading' AND added_by = ? ORDER BY created DESC", by).map(read).filter((f) => { const at = original(f); return Date.now() - (fs.existsSync(at) ? fs.statSync(at).mtimeMs : f.created) > (process.env.RETRY_MS ? -1000 : 60_000); }).map((f) => ({ id: f.id, name: f.name, size: f.size, received: f.received, print: (f as any).print as string, until: f.created + 3 * 864e5 }));
 export function adopt(name: string, made: string, from: string) {
   const f = begin(name, fs.statSync(made).size, from);
   fs.renameSync(made, original(f));

@@ -11,12 +11,14 @@ import { Setup, useConnect } from '../instagram';
 import { useResults, type Ig } from './Insights';
 import { offerRows, useOverview } from './Pulse';
 import { Letter } from './Home';
+import { DeletedPage, Devices, SafetyPage, TwoStep } from '../areas/safety';
 
-const pages = (me: Me | null) => ([['kit', 'Media kit', can(me, 'money')], ['voice', 'My voice', true], ['account', 'Your account', true], ['settings', 'Settings', can(me, 'admin')]] as [string, string, boolean][]).filter((x) => x[2]).map(([a, b]): [string, string] => [a, b]);
+const pages = (me: Me | null) => ([['kit', 'Media kit', can(me, 'money')], ['voice', 'My voice', true], ['account', 'Your account', true], ['settings', 'Settings', can(me, 'admin')], ['safety', 'Safety', can(me, 'admin')], ['deleted', 'Recently deleted', true]] as [string, string, boolean][]).filter((x) => x[2]).map(([a, b]): [string, string] => [a, b]);
 function ProfileTabs({ at }: { at: string }) { return <div className="noprint"><Tabs base="profile" at={at} items={pages(useMe())} /></div>; }
 const tabs = (at: string) => <ProfileTabs at={at} />;
 export function Profile({ route }: { route: string[] }) {
   const open = pages(useMe()).map((x) => x[0]), at = open.includes(route[1]) ? route[1] : open.includes('kit') ? 'kit' : 'account';
+  if (at === 'safety') return <SafetyPage tabs={tabs('safety')} />; if (at === 'deleted') return <DeletedPage tabs={tabs('deleted')} />;
   return at === 'voice' ? <VoicePage /> : at === 'settings' ? <Settings result={route[2]} /> : at === 'account' ? <AccountPage /> : <KitScreen />;
 }
 
@@ -85,7 +87,7 @@ function Settings({ result }: { result?: string }) {
   return <><Head>Connections, spending and your data.</Head>{tabs('settings')}{result && RESULT[result] && <p className="offline" role="status">{RESULT[result]}</p>}
     <div className="settings"><Instagram /><Reminders /><CalendarLink /><Spending />
     <section><h2>Your data</h2><p className="lead">Everything here is yours. Take a copy whenever you like.</p><div className="actions"><a className="btn" href="/api/export">Download my writing and records</a><a className="btn" href="/api/export?files">Download everything with files</a></div>
-      <p className="hint">A backup of your writing is made every night and kept for 14 days. Recordings aren’t in it, so keep your originals.</p>
+      <p className="hint">A backup of your writing is made every night and kept for 14 days. Recordings aren’t in it, so keep your originals. <a href="#/profile/safety">Backups and safety</a></p>
       {erase === null ? <button className="btn quiet" onClick={() => setErase('')}>Delete everything</button> : <div className="notes"><p><strong>This deletes every idea, project, recording, deal, backup and connection for good, for everyone on the team.</strong> People keep their accounts. Download a copy first if you might want it.</p><Password label="Type your password to confirm" value={erase} onChange={setErase} /><div className="actions"><button className="btn" disabled={!erase} onClick={() => run(async () => { await post('/api/erase', { password: erase }); forget(); location.href = '/'; })}>Delete everything for good</button><button className="btn solid" onClick={() => setErase(null)}>Keep it all</button></div></div>}</section>
     <section><h2>This app</h2><Switch label="Show sample content" hint="Made-up ideas and posts, always marked as samples" on={prefs.samples === 'on'} onChange={(on) => (on ? void loadSamples() : clearSamples())} /></section></div></>;
 }
@@ -98,7 +100,7 @@ function AccountPage() {
       {letter && prefs.letterOpened && (reading ? <Letter text={letter} onClose={() => setReading(false)} /> : <p><button className="btn" onClick={() => setReading(true)}>Read your letter again</button></p>)}
       <div className="actions"><button className="btn" disabled={unsent > 0} onClick={() => run(async () => { await sync(); await post('/api/logout'); forget(); location.href = '/'; })}>Sign out</button></div>{unsent > 0 && <p className="hint">You can sign out once your latest changes have synced.</p>}
       <details><summary>Put it on your phone</summary><AddToPhone /></details></section>
-    <section><h2>Change password</h2><form onSubmit={(e) => { e.preventDefault(); void run(async () => { await post('/api/password', { current, next }); setCurrent(''); setNext(''); toast('Password changed'); }); }}><input type="text" autoComplete="username" value={me.email} readOnly hidden /><Password label="Current password" value={current} onChange={setCurrent} /><Password label="New password" fresh value={next} onChange={setNext} hint="At least 8 characters. Your other devices will need to sign in again." /><button className="btn solid" disabled={!current || next.length < 8}>Change password</button></form></section></div></>;
+    <section><h2>Change password</h2><form onSubmit={(e) => { e.preventDefault(); void run(async () => { await post('/api/password', { current, next }); setCurrent(''); setNext(''); toast('Password changed'); }); }}><input type="text" autoComplete="username" value={me.email} readOnly hidden /><Password label="Current password" value={current} onChange={setCurrent} /><Password label="New password" fresh value={next} onChange={setNext} hint="At least 8 characters. Your other devices will need to sign in again." /><button className="btn solid" disabled={!current || next.length < 8}>Change password</button></form></section><TwoStep /><Devices /></div></>;
 }
 function Instagram() {
   const { connect, sheet } = useConnect(), { data: s, error, reload } = useGet<Ig & { job: { status: string; progress: number; error: string } | null }>('/api/instagram', (d) => ['queued', 'running'].includes(d.job?.status ?? '') && 2000);

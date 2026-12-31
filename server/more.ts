@@ -104,9 +104,11 @@ export function addDevice(b: any, userId: string) {
   return devices();
 }
 export function dropDevice(id: string) { for (const d of all('SELECT endpoint FROM push_devices')) if (hash(d.endpoint) === id) run('DELETE FROM push_devices WHERE endpoint = ?', d.endpoint); return devices(); }
+/** Reminders can name brand payments, so only admins’ devices get them. */
+export const reachable = () => all("SELECT d.* FROM push_devices d JOIN users u ON u.id = d.user_id WHERE u.role = 'admin'");
 export async function push(title: string, body: string, url = '/#/home') {
   const { publicKey, privateKey } = vapid(); let sent = 0, why = '';
-  for (const d of all('SELECT * FROM push_devices')) try {
+  for (const d of reachable()) try {
     await webpush.sendNotification({ endpoint: d.endpoint, keys: JSON.parse(d.keys) }, JSON.stringify({ title, body, url }), { TTL: 6 * 3600, timeout: 15_000, vapidDetails: { subject: PUBLIC_URL.startsWith('https://') ? PUBLIC_URL : 'mailto:studio@example.com', publicKey, privateKey } });
     sent++;
   } catch (e: any) { if ([404, 410].includes(e.statusCode)) run('DELETE FROM push_devices WHERE endpoint = ?', d.endpoint); else why = plain(e); }

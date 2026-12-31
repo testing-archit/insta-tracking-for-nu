@@ -6,7 +6,7 @@ import { ago, useMe } from '../store';
 import { Choice, copy, Field, Sheet, Switch, toast } from '../ui';
 import { Icon } from '../icons';
 
-interface Person extends Me { joined: boolean; seen: number | null; linkUntil: number | null }
+interface Person extends Me { twoStep?: boolean; joined: boolean; seen: number | null; linkUntil: number | null }
 interface Team { online: boolean; people: Person[] }
 const KEYS = Object.keys(ACCESS) as Access[], ROLES = { member: 'Team member', admin: 'Admin' } as const, asRole = (label: string): Role => (label === ROLES.admin ? 'admin' : 'member');
 const until = (ms: number) => new Date(ms).toLocaleDateString('en-IN', { day: 'numeric', month: 'long' });
@@ -39,7 +39,7 @@ export function Team() {
       <section className="panel s8"><header><h2>People</h2><span className="aside">{people.length} {people.length === 1 ? 'person' : 'people'}{waiting > 0 && `, ${waiting} still to join`}</span></header>
         <table className="people"><thead><tr><th>Person</th>{KEYS.map((k) => <th key={k}>{ACCESS[k][0]}</th>)}<th><span className="sr">Change</span></th></tr></thead>
           <tbody>{people.map((p) => <tr key={p.id}>
-            <th scope="row"><span className="person"><i aria-hidden="true" className={p.joined ? p.role : 'waiting'}>{initials(p.name)}</i><span><b>{p.name}{p.id === me?.id && ' (you)'}</b><small>{p.email}</small><small>{ROLES[p.role]}. {state(p)}.</small></span></span></th>
+            <th scope="row"><span className="person"><i aria-hidden="true" className={p.joined ? p.role : 'waiting'}>{initials(p.name)}</i><span><b>{p.name}{p.id === me?.id && ' (you)'}</b><small>{p.email}</small><small>{ROLES[p.role]}. {state(p)}.{p.twoStep && ' Two-step sign-in.'}</small></span></span></th>
             {KEYS.map((k) => <td key={k} className={can(p, k) ? 'yes' : 'no'}>{can(p, k) ? <Icon name="yes" /> : null}<span className="sr">{can(p, k) ? 'Yes' : 'No'}</span></td>)}
             <td><button className="btn small" aria-label={`Change ${p.name}`} onClick={() => setOpen(p.id)}>Change</button></td>
           </tr>)}</tbody></table>
@@ -61,7 +61,8 @@ function PersonSheet({ p, online, mine, onTeam, onClose }: { p: Person; online: 
   return <Sheet label={p.name} onClose={onClose}><p className="lead">{p.email}<br />{state(p)}.</p>
     {p.owner ? <p className="hint">This studio is theirs, so they’re always an admin and can’t be removed.</p> : mine ? <p className="hint">You’re an admin. Another admin can change your role or remove you.</p> : <><Choice label="Role" value={ROLES[p.role]} options={Object.values(ROLES)} onChange={(r) => set({ role: asRole(r) })} /><Switches role={p.role} access={p.access} onChange={(access) => set({ access })} /></>}
     <h3>{p.joined ? 'Forgotten password' : 'Invite link'}</h3>
-    {link ? <LinkBox link={link} person={p} online={online} /> : <><p className="hint">{p.joined ? 'Makes a link they can use to choose a new password. Their current one works until then.' : 'Makes a new link and stops the old one from working.'}</p><button className="btn" onClick={() => run(async () => { const { link: l, ...team } = await post<Team & { link: string }>(`/api/team/${p.id}/link`); setLink(l); return team; })}>{p.joined ? 'Make a password link' : 'Make a new link'}</button></>}
+    {link ? <LinkBox link={link} person={p} online={online} /> : <><p className="hint">{p.joined ? 'Makes a link they can use to choose a new password. Their current one works until then. It also turns off two-step sign-in.' : 'Makes a new link and stops the old one from working.'}</p><button className="btn" onClick={() => run(async () => { const { link: l, ...team } = await post<Team & { link: string }>(`/api/team/${p.id}/link`); setLink(l); return team; })}>{p.joined ? 'Make a password link' : 'Make a new link'}</button></>}
+    {!mine && p.joined && <><h3>Signed in on a lost device?</h3><button className="btn" onClick={() => run(() => post(`/api/team/${p.id}/signout`), `${p.name} is signed out everywhere`)}>Sign them out everywhere</button></>}
     {!p.owner && !mine && <><h3>Remove from the team</h3>{sure ? <><p className="hint">{p.name} is signed out everywhere and can’t sign in again. What they made stays here.{p.role === 'admin' && ' If you gave them the private calendar link, make a new one in Settings too.'}</p><div className="actions"><button className="btn danger" onClick={() => run(() => del(`/api/team/${p.id}`), `${p.name} was removed`).then(onClose)}>Remove {p.name}</button><button className="btn" onClick={() => setSure(false)}>Keep them</button></div></> : <button className="btn" onClick={() => setSure(true)}>Remove…</button>}</>}
   </Sheet>;
 }

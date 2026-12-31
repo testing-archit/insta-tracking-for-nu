@@ -16,6 +16,9 @@ const command = process.argv[2];
 if (command === 'link') { try { console.log(linkFor(process.argv[3] ?? '')); } catch (e) { console.error((e as Error).message); process.exit(1); } process.exit(0); } // for when no admin can sign in
 if (command === 'backup') { console.log(backup()); process.exit(0); }
 
+// Opens a locked backup or recording: node server/index.ts unlock file.avnibackup out.db  (BACKUP_PASSPHRASE has to be set)
+if (command === 'unlock') { try { await (await import('./areas/safety-box.ts')).unlock(process.argv[3], process.argv[4], process.env.BACKUP_PASSPHRASE ?? ''); console.log(`Opened into ${process.argv[4]}`); process.exit(0); } catch (e) { console.error((e as Error).message); process.exit(1); } }
+
 addFirstAdmins();
 const seed = path.join(ROOT, 'seed.json');
 if (!one("SELECT 1 FROM items WHERE id = 'kit'") && fs.existsSync(seed)) patchItem('kit', 'kit', JSON.parse(fs.readFileSync(seed, 'utf8')));

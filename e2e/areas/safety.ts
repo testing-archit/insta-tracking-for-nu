@@ -1,11 +1,35 @@
+import fs from 'node:fs';
+import path from 'node:path';
 import type { Tools } from '../tools.ts';
+import { codeAt, stepOf } from '../../server/areas/safety-codes.ts';
 
-/** Phone or desktop size for the checks below. */
 export const size: 'phone' | 'desktop' = 'phone';
-/** Give this part the stand-in Instagram and an https address. */
 export const online = false;
-/** Pages for the layout tour. */
-export const pages: string[] = [];
-export async function checks({ ok, open }: Tools) {
-  await open('home'); ok('home opens', true);
+export const pages: string[] = ['profile/safety', 'profile/deleted'];
+export async function checks({ p, ctx, dir, ok, open, shot, press, field, settle, items, item, watch, local }: Tools) {
+  const main = () => p.locator('main').innerText(), fits = () => p.evaluate(() => document.documentElement.scrollWidth <= innerWidth);
+  // recently deleted
+  await open('content/projects'); await press('New project'); await p.locator('.title').fill('Rain song'); await settle(); const id = (await items('project')).find((x) => x.title === 'Rain song')!.id;
+  await open('content/project/' + id); await p.getByRole('button', { name: /^Delete/ }).first().click(); await p.waitForTimeout(200); const sure = p.getByRole('button', { name: /^(Yes|Delete)/ }).first(); if (!(await item(id)).deleted && await sure.isVisible()) await sure.click(); await settle();
+  await open('profile/deleted'); await p.waitForSelector('text=Rain song'); await shot('safety-deleted', true); await press('Bring back Rain song'); await p.waitForTimeout(500); ok('a deleted project comes back', !(await item(id)).deleted && (await item(id)).title === 'Rain song');
+  // an upload that stopped, carried on with the same file, after the page was closed
+  const pdf = path.join(dir, 'Rider.pdf'); fs.writeFileSync(pdf, Buffer.alloc(9 * 1024 * 1024, 7)); let sentAt: string[] = [], cut = true;
+  await ctx.route('**/api/files/*?offset=*', (r) => { const at = new URL(r.request().url()).searchParams.get('offset')!; sentAt.push(at); return cut && at !== '0' ? r.abort('internetdisconnected') : r.continue(); });
+  await open('content/project/' + id); const pick = p.waitForEvent('filechooser'); await p.getByRole('button', { name: 'Upload files' }).first().click(); await (await pick).setFiles(pdf); await p.waitForTimeout(1500); ok('the connection drops partway', sentAt.includes('4194304'));
+  await p.evaluate(() => indexedDB.deleteDatabase('avni-uploads')); await p.reload(); await p.waitForSelector('.halves'); await p.waitForTimeout(400); await shot('safety-halfway'); ok('a stopped upload is shown', /Rider\.pdf[\s\S]*44%/.test(await p.locator('.halves').innerText())); ok('it fits a phone', await fits());
+  sentAt = []; cut = false; const again = p.waitForEvent('filechooser'); await press('Choose it again to carry on'); await (await again).setFiles(pdf); await p.waitForSelector('.halves', { state: 'detached', timeout: 10_000 }); ok('it carries on from where it stopped', sentAt[0] === '4194304' && !sentAt.includes('0'));
+  // and by itself, when the device kept a copy
+  cut = true; fs.writeFileSync(path.join(dir, 'Plan.pdf'), Buffer.alloc(6 * 1024 * 1024, 9)); const third = p.waitForEvent('filechooser'); await p.getByRole('button', { name: 'Upload files' }).first().click(); await (await third).setFiles(path.join(dir, 'Plan.pdf')); await p.waitForTimeout(1200); cut = false; await p.reload(); await p.waitForTimeout(2500);
+  ok('it finishes by itself after a restart', await p.evaluate(() => fetch('/api/files').then((r) => r.json()).then((d) => d.files.some((f: any) => f.name === 'Plan.pdf' && f.status === 'ready'))));
+  // backups
+  await open('profile/safety'); await p.waitForSelector('.safety'); await press('Back up now'); await p.waitForSelector('.nights'); await press('Try it now'); await p.waitForSelector('.verdict.fine'); ok('the backup is opened and read', /every record can be read/.test(await main())); ok('files only on the server are listed', /Rider\.pdf/.test(await main())); await p.waitForTimeout(3200); await shot('safety-page', true); ok('the safety page fits a phone', await fits());
+  await p.setViewportSize({ width: 1280, height: 860 }); await p.waitForTimeout(300); await shot('safety-page-desktop', true); await p.setViewportSize({ width: 390, height: 844 });
+  await press('Download a locked copy'); await field('Passphrase for this file').fill('rain on the terrace'); await field('Your password').last().fill('test-pass-1'); const dl = p.waitForEvent('download'); await p.locator('.sheet').getByRole('button', { name: 'Download' }).click(); const file = path.join(dir, 'copy.avnibackup'); await (await dl).saveAs(file); ok('a locked copy downloads', fs.readFileSync(file).subarray(0, 8).toString() === 'AVNIBAK1');
+  await open('content/project/' + id); await p.locator('.title').fill('Rain song, changed'); await settle(); await open('profile/safety'); await press('Bring one back'); await p.waitForTimeout(400); await shot('safety-restore'); await field(/A locked copy I downloaded/).check(); await p.locator('input[aria-label="Backup file"]').setInputFiles(file); await field('Its passphrase').fill('rain on the terrace'); await field('Your password').last().fill('test-pass-1'); await press('Bring it back'); await p.waitForSelector('.sheet', { state: 'detached' }); await p.waitForTimeout(400); ok('a locked copy brings the records back', (await item(id)).title === 'Rain song');
+  // two-step sign-in and devices
+  await open('profile/account'); await press('Set it up'); await p.locator('section', { hasText: 'Two-step sign-in' }).locator('#password').fill('test-pass-1'); await press('Next'); await p.waitForSelector('.setupkey code'); await shot('safety-twostep', true); const secret = (await p.locator('.setupkey code').innerText()).replace(/\s/g, '');
+  await field('Code from the app').fill(codeAt(secret, stepOf())); await press('Turn it on'); await p.waitForSelector('.recovery'); ok('eight recovery codes, shown once', (await p.locator('.recovery li').count()) === 8); const spare = await p.locator('.recovery code').first().innerText(); await shot('safety-codes', true); await press('I’ve saved them');
+  const c2 = await ctx.browser()!.newContext({ viewport: { width: 1280, height: 860 } }), q = await c2.newPage(); watch(q); await q.goto(local); await q.fill('#email', 'singer@example.com'); await q.fill('#password', 'test-pass-1'); await q.click('text=Sign in'); await q.waitForSelector('#code'); await q.screenshot({ path: path.join(process.env.SHOTS || dir, 'safety-signin.png') }); await q.fill('#code', spare); await q.locator('form .solid').click(); await q.waitForSelector('.sidebar'); ok('signing in asks for a code, and a recovery code works', true);
+  await p.reload(); await p.waitForSelector('.devices'); ok('both devices are listed', (await p.locator('.devices li').count()) === 2); await shot('safety-devices', true); await press('Sign out everywhere else'); await p.waitForTimeout(400); ok('the other one is signed out', (await p.locator('.devices li').count()) === 1 && (await c2.request.get(`${local}/api/usage`)).status() === 401); await c2.close();
+  await open('profile/safety'); await p.waitForSelector('.logday'); ok('the log has it all', /turned on two-step sign-in[\s\S]*restored a backup/i.test(await p.locator('.logday').first().innerText()));
 }

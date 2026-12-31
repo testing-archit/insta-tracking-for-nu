@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import type { Cue } from '../shared/constants';
 import type { Silence } from '../shared/edit';
+import { begin, track } from './areas/safety-uploads';
 import { flush } from './store';
 
 async function call<T>(method: string, url: string, body?: unknown): Promise<T> {
@@ -44,14 +45,19 @@ export const useFiles = () => useGet<{ files: FileRow[]; used: number; max: numb
 const PIECE = 4 * 1024 * 1024;
 /** Sends a file in pieces and carries on from the last piece if the connection drops. */
 export async function upload(file: File | Blob, name: string, onProgress: (n: number) => void): Promise<FileRow> {
-  let f = await post<FileRow>('/api/files', { name, size: file.size }), at = 0, misses = 0;
+  const f = await begin(file, name);
+  return f.status === 'uploading' ? track(f.id, file, () => sendRest(f.id, file, f.received, onProgress)) : f;
+}
+export async function sendRest(id: string, file: File | Blob, at: number, onProgress: (n: number) => void): Promise<FileRow> {
+  let f!: FileRow, misses = 0; onProgress(at / file.size);
   while (at < file.size) {
-    try { f = await call<FileRow>('PUT', `/api/files/${f.id}?offset=${at}`, file.slice(at, at + PIECE)); at = f.received; misses = 0; onProgress(at / file.size); }
+    try { f = await call<FileRow>('PUT', `/api/files/${id}?offset=${at}`, file.slice(at, at + PIECE)); at = f.received; misses = 0; onProgress(at / file.size); }
     catch (e) {
       const s = (e as any).status;
-      if (++misses > 6 || (s && s !== 409 && s < 500)) throw e;
-      await new Promise((r) => setTimeout(r, 1000 * 2 ** misses));
-      try { at = (await get<FileRow>(`/api/files/${f.id}`)).received; } catch { /* still offline: try again */ }
+      // No connection is worth waiting out for a good while; a refusal from the server isn’t.
+      if (++misses > (s ? 6 : 40) || (s && s !== 409 && s < 500)) throw e;
+      await new Promise<void>((r) => { const go = () => { removeEventListener('online', go); clearTimeout(t); r(); }, t = setTimeout(go, Math.min(30_000, 1000 * 2 ** misses)); addEventListener('online', go); });
+      try { at = (await get<FileRow>(`/api/files/${id}`)).received; } catch { /* still offline: try again */ }
     }
   }
   return f;
