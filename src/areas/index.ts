@@ -16,5 +16,7 @@ import * as fans from './fans';
 import './fans.css';
 import * as everyday from './everyday';
 import './everyday.css';
+import * as celebrate from './celebrate';
+import './celebrate.css';
 
-export const openPages = Object.assign({}, safety.open, posting.open, deals.open, billing.open, singing.open, stage.open, learning.open, fans.open, everyday.open);
+export const openPages = Object.assign({}, safety.open, posting.open, deals.open, billing.open, singing.open, stage.open, learning.open, fans.open, everyday.open, celebrate.open);

@@ -6,6 +6,7 @@ import { mb, post, useGet } from '../api';
 import { ago, clearSamples, forget, fromIso, loadSamples, save, savePrefs, sync, today, useItem, useLetter, useMe, usePrefs, useUnsent, type Kit } from '../store';
 import { CalendarLink, Reminders } from '../reminders';
 import { AddToPhone } from './Welcome';
+import { MotionSwitch } from '../areas/celebrate';
 import { copy, Field, Sheet, Switch, Tabs, toast } from '../ui';
 import { Setup, useConnect } from '../instagram';
 import { useResults, type Ig } from './Insights';
@@ -99,7 +100,7 @@ function AccountPage() {
     <section><h2>You</h2><div className="person big"><i aria-hidden="true" className={me.role}>{initials(me.name)}</i><span><b>{me.name}</b><small>{me.email}</small><small>{me.role === 'admin' ? 'Admin' : 'Team member'}</small></span></div>
       {letter && prefs.letterOpened && (reading ? <Letter text={letter} onClose={() => setReading(false)} /> : <p><button className="btn" onClick={() => setReading(true)}>Read your letter again</button></p>)}<OldLetters />
       <div className="actions"><button className="btn" disabled={unsent > 0} onClick={() => run(async () => { await sync(); await post('/api/logout'); forget(); location.href = '/'; })}>Sign out</button></div>{unsent > 0 && <p className="hint">You can sign out once your latest changes have synced.</p>}
-      <details><summary>Put it on your phone</summary><AddToPhone /></details></section>
+      <MotionSwitch /><details><summary>Put it on your phone</summary><AddToPhone /></details></section>
     <section><h2>Change password</h2><form onSubmit={(e) => { e.preventDefault(); void run(async () => { await post('/api/password', { current, next }); setCurrent(''); setNext(''); toast('Password changed'); }); }}><input type="text" autoComplete="username" value={me.email} readOnly hidden /><Password label="Current password" value={current} onChange={setCurrent} /><Password label="New password" fresh value={next} onChange={setNext} hint="At least 8 characters. Your other devices will need to sign in again." /><button className="btn solid" disabled={!current || next.length < 8}>Change password</button></form></section></div></>;
 }
 function Instagram() {

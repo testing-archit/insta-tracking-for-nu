@@ -14,6 +14,7 @@ import { KEY_DATES } from '../../shared/dates';
 import { quiet, workload } from '../../shared/grow';
 import { Welcome } from './Welcome';
 import { LetterWaiting } from '../areas/stage';
+import { NewYear } from '../areas/celebrate';
 import { Pill, Recorder, Sample, toast, undoable, Upload } from '../ui';
 
 const greeting = () => { const h = new Date().getHours(); return h < 12 && h > 3 ? 'Good morning' : h < 17 && h > 3 ? 'Good afternoon' : 'Good evening'; };
@@ -48,6 +49,7 @@ export function Home() {
   return (
     <>
       <Head title={`${greeting()}, ${me?.name.split(' ')[0] ?? ''}`} action={<button className="btn solid" onClick={() => make('project', { stage: 'Planning' })}>New project</button>}>{long(now)}</Head>
+      <NewYear />
       {reading ? <Letter text={letter} onClose={() => { setReading(false); savePrefs({ letterOpened: true }); }} /> : letter && !prefs.letterOpened && <section className="notice"><p>There’s a letter for you.</p><button className="btn solid" onClick={() => setReading(true)}>Open it</button></section>}
       {!prefs.igLater && can(me, 'admin') && <ConnectCard onLater={() => { savePrefs({ igLater: true }); toast('You can connect any time from Profile, Settings'); }} />}
       {me?.owner && (!letter || prefs.letterOpened) && !reading && <LetterWaiting />}

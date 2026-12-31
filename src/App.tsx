@@ -20,6 +20,7 @@ import { useOverview } from './screens/Pulse';
 import { Profile } from './screens/Profile';
 import { SignIn } from './screens/SignIn';
 import { Team } from './screens/Team';
+import { Wins } from './areas/celebrate';
 
 const SHEETS = { idea: IdeaSheet, song: SongSheet, deal: DealSheet, invoice: InvoiceSheet, experiment: ExperimentSheet };
 type SheetKind = keyof typeof SHEETS;
@@ -98,7 +99,7 @@ export function App() {
         </main>
       </div>
       {Open && <Open key={open.id} id={open.id} onClose={close} />}
-      <Toasts />
+      <Wins /><Toasts />
     </Ctx.Provider>
   );
 }

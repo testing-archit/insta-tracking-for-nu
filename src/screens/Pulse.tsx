@@ -6,6 +6,7 @@ import { useApp } from '../App';
 import { useGet } from '../api';
 import { Bars, brief, Clock, DayGrid, Delta, dm, hourName, n0, Path, PostMap, Pyramid, Ring, Spark, Trend, Versus, type Day, type Pin } from '../charts';
 import { fromIso } from '../store';
+import { Count } from '../areas/celebrate-motion';
 import type { Ig } from './Insights';
 
 type Row = { name: string; value: number };
@@ -28,7 +29,7 @@ const LINES: [string, string][] = [['views', 'Views'], ['reach', 'Accounts reach
 export function Hero({ o, posts, more }: { o: Overview; posts: Post[]; more?: ReactNode }) {
   const [key, setKey] = useState('views'), [days, setDays] = useState(28), { go } = useApp(), s = o.stats, rows = line(o, key, days), name = LINES.find(([k]) => k === key)![1], has = (k: string) => (k === 'followers' ? o.profile?.followers != null : s?.now[k] !== undefined), f = line(o, 'followers', 29);
   return <section className="panel hero s8">
-    <div className="hero-tabs" role="tablist" aria-label="Number to show">{LINES.map(([k, n]) => !has(k) ? <button key={k} role="tab" aria-selected={false} disabled><span>{n}</span><em>Not available</em></button> : <button key={k} role="tab" aria-selected={k === key} onClick={() => setKey(k)}><span>{n}</span><b>{k === 'followers' ? n0(o.profile!.followers!) : brief(s!.now[k])}</b>{k === 'followers' ? <Delta now={f.at(-1)?.value} before={f[0]?.value} /> : <Delta now={s!.now[k]} before={s!.before[k]} />}</button>)}</div>
+    <div className="hero-tabs" role="tablist" aria-label="Number to show">{LINES.map(([k, n]) => !has(k) ? <button key={k} role="tab" aria-selected={false} disabled><span>{n}</span><em>Not available</em></button> : <button key={k} role="tab" aria-selected={k === key} onClick={() => setKey(k)}><span>{n}</span><b><Count>{k === 'followers' ? n0(o.profile!.followers!) : brief(s!.now[k])}</Count></b>{k === 'followers' ? <Delta now={f.at(-1)?.value} before={f[0]?.value} /> : <Delta now={s!.now[k]} before={s!.before[k]} />}</button>)}</div>
     {rows.length > 1 ? <Trend key={`${key}${days}`} rows={rows} name={name} pins={key === 'followers' ? [] : picks(posts)} height={264} onPin={(p) => go(`instagram/posts/${p.id}`)} /> : <Off>{key === 'followers' ? 'Instagram hasn’t sent daily follower counts yet.' : 'The daily numbers are still coming in. This takes a few minutes the first time.'}</Off>}
     <footer><span>{key === 'followers' ? <>Total followers each day. <a href="#/insights/followers">See it with your notes</a></> : `${name} each day. The pictures are your posts, on the day they went up.`}</span><div className="seg" role="group" aria-label="How far back">{[28, 90].map((d) => <button key={d} aria-pressed={days === d} onClick={() => setDays(d)}>{d} days</button>)}</div>{more}</footer></section>;
 }
