@@ -19,3 +19,5 @@ main { padding-bottom: calc(var(--bar) + 84px); }
 main .notice small { display: block; font-weight: 420; font-size: 14px; color: var(--soft); } .ev-task .sample { margin-left: 8px; }
 @media (max-width: 899px) { .toast { bottom: calc(var(--bar) + 76px); } .ev-dash .work, .ev-dash .side { display: contents; } .ev-days { overflow-x: auto; } .ev-days ol { grid-template-columns: repeat(7, 112px); } .ev-steps button { padding: 6px 8px; gap: 7px; font-size: 13.5px; } .ev-loose li { flex-wrap: wrap; } }
 @media (min-width: 900px) { .ev-plus { display: none; } main { padding-bottom: 40px; } .ev-find { display: none; } .ev-dash { margin-bottom: 12px; align-items: start; } .ev-dash.one > *, .ev-dash:has(> .work:not(:has(section))) > .side, .ev-dash:has(> .side:not(:has(section))) > .work { grid-column: 1 / -1 !important; } .ev-dash .ev-part section { margin: 0 0 12px; } .ev-dash .ev-part:last-child section { margin-bottom: 0; } }
+/* On Home, the chart shown before Instagram is connected needs the same gap below it as every other block. */
+.ev-wide > .dash { margin-bottom: 12px; }
