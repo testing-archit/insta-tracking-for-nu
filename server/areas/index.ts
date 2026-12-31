@@ -7,9 +7,10 @@ import * as stage from './stage.ts';
 import * as learning from './learning.ts';
 import * as fans from './fans.ts';
 import * as everyday from './everyday.ts';
+import * as newyear from './newyear.ts';
 import { plain } from '../config.ts';
 
-const areas = { safety, posting, deals, billing, singing, stage, learning, fans, everyday };
+const areas = { safety, posting, deals, billing, singing, stage, learning, fans, everyday, newyear };
 export const routes = Object.values(areas).flatMap((a) => a.routes);
 /** One area failing must not stop the others. */
 const each = (what: 'often' | 'nightly' | 'wipe') => { for (const [name, a] of Object.entries(areas)) try { void Promise.resolve((a[what] as () => unknown)()).catch((e) => console.error(`${name}:`, plain(e))); } catch (e) { console.error(`${name}:`, plain(e)); } };

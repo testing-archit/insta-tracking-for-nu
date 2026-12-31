@@ -1,0 +1,21 @@
+/* The New Year film */
+.nyf { width: 100vw; height: 100dvh; max-width: none; max-height: none; margin: 0; padding: calc(12px + env(safe-area-inset-top)) 18px calc(14px + env(safe-area-inset-bottom)); border: 0; overflow: hidden; color: #fff; background: radial-gradient(120% 80% at 50% 100%, #a3215f 0, #2b1230 55%, #160a1a 100%); }
+.nyf[open] { display: flex; flex-direction: column; gap: 12px; animation: party-in .4s ease-out; } .nyf::backdrop { background: #160a1a; }
+.nyf .btn:not(.solid) { background: rgb(39 16 33 / .55); border-color: rgb(255 255 255 / .3); color: #fff; } .nyf .btn.solid { background: #ffbe4d; border-color: #ffbe4d; color: #2b1230; }
+.nyf-top, .nyf-foot { position: relative; z-index: 2; display: flex; align-items: center; justify-content: space-between; gap: 14px; }
+.nyf-dots { flex: 1; display: flex; gap: 4px; } .nyf-dots i { flex: 1; height: 3px; border-radius: 2px; background: rgb(255 255 255 / .25); } .nyf-dots i.on { background: #ffbe4d; }
+.nyf-stage { position: relative; flex: 1; min-height: 0; overflow-y: auto; display: flex; flex-direction: column; align-items: center; justify-content: safe center; gap: 12px; text-align: center; outline: none; animation: nyf-in .5s ease-out; }
+.nyf-stage h2, .nyf-stage p { position: relative; margin: 0; max-width: 34ch; } .nyf-stage h2 { font-size: clamp(28px, 7.5vw, 52px); font-weight: 650; letter-spacing: -.025em; line-height: 1.12; } .nyf-stage p { font-size: 18px; line-height: 1.5; color: #f1e3e9; }
+.nyf-stage .nyf-big { font-size: clamp(56px, 16vw, 130px); color: #ffbe4d; } .nyf-stage .nyf-title { font-size: clamp(20px, 5vw, 30px); overflow-wrap: anywhere; }
+.nyf-num { font-size: clamp(60px, 17vw, 140px); font-weight: 700; letter-spacing: -.04em; line-height: 1.05; font-variant-numeric: tabular-nums; } .nyf-num.gold { color: #ffbe4d; }
+.nyf-cover { max-height: 44dvh; max-width: 72vw; border-radius: 16px; object-fit: cover; }
+.nyf-list { list-style: none; margin: 0; padding: 0; display: grid; gap: 10px; } .nyf-list li { font-size: clamp(24px, 6.4vw, 44px); font-weight: 640; overflow-wrap: anywhere; animation: nyf-in .5s ease-out calc(var(--n) * .25s) both; } .nyf-list li:first-child { color: #ffbe4d; }
+.nyf-photo { margin: 0; width: 100%; height: 100%; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 14px; } .nyf-photo img { min-height: 0; max-width: 100%; max-height: calc(100% - 70px); object-fit: contain; border-radius: 14px; animation: nyf-drift 9s ease-out both; } .nyf-photo figcaption { position: relative; font-size: 19px; line-height: 1.4; max-width: 34ch; }
+.nyf-stage audio { width: min(420px, 100%); }
+.nyf-wish { width: min(520px, 100%); display: grid; gap: 6px; text-align: left; font-weight: 600; } .nyf-wish textarea { width: 100%; font: inherit; font-size: 17px; font-weight: 450; padding: 12px; border-radius: 12px; border: 1px solid rgb(255 255 255 / .35); background: rgb(255 255 255 / .1); color: #fff; }
+.nyf-envelope { position: relative; width: min(300px, 76vw); aspect-ratio: 3 / 2; border: 0; border-radius: 12px; background: #fbeee6; color: #7b1746; font: inherit; font-size: 18px; font-weight: 650; cursor: pointer; overflow: hidden; display: flex; align-items: flex-end; justify-content: center; padding: 18px; box-shadow: 0 18px 50px rgb(0 0 0 / .4); } .nyf-envelope i { position: absolute; inset: 0 0 auto; height: 58%; background: #f0d3c6; clip-path: polygon(0 0, 100% 0, 50% 100%); } .nyf-envelope span { position: relative; }
+.nyf-sky { position: absolute; inset: 0; width: 100%; height: 100%; pointer-events: none; }
+.nyf-paper { position: relative; width: min(620px, 100%); max-height: 100%; overflow-y: auto; padding: 24px 22px; border-radius: 14px; background: #fdf5ee; text-align: left; } .nyf-stage .nyf-paper p { max-width: none; color: #35172b; margin-bottom: 14px; animation: nyf-in .9s ease-out calc(.4s + var(--n) * 1.1s) both; }
+.nyf-said { flex-basis: 100%; margin: 0; white-space: pre-wrap; line-height: 1.55; } .nyf-wishes { list-style: none; margin: 10px 0 0; padding: 0; display: grid; gap: 8px; }
+@keyframes nyf-in { from { opacity: 0; transform: translateY(14px); } }
+@keyframes nyf-drift { from { transform: scale(1.06); opacity: 0; } 12% { opacity: 1; } }

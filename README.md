@@ -51,6 +51,18 @@ More letters can wait for a day or a milestone. Put each in a `letters` folder i
 
 The last command lists the file names and whether each is waiting, opened or misnamed, never the words. Letters she has opened stay under Profile, Your account. No other account can read them or see that one is waiting, and they're left out of downloads. Like `letter.txt`, they aren't in the nightly database backup, so keep your own copies. "Delete everything" removes them too.
 
+## The New Year film
+
+After the fireworks, and from Home until 7 January, the owner can tap through her year: posts, best post, followers, songs and brands from her own records, then anything in the `newyear` folder inside the data folder, a wish she seals for the year, and the letter. Slides with nothing to show are left out.
+
+| File in `newyear/` | Used for |
+|---|---|
+| `1.jpg`, `2.jpg`… (jpg, png or webp, not HEIC) | photos, in the order of their names |
+| `captions.txt` | one line for each photo, in the same order; an empty line means no caption |
+| one `.m4a` or `.mp3` | the voice note |
+
+The wish opens on 31 December of its year. The app shows it to nobody before that, but it is in the database and its backups. The folder isn't in the backups, so keep your own copies.
+
 ## Where things are
 
     server/      app.ts routes, db.ts, files.ts, media.ts (ffmpeg), jobs.ts, instagram.ts, social.ts, publish.ts, work.ts

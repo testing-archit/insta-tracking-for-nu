@@ -9,6 +9,8 @@
 @keyframes twinkle { 50% { opacity: .1; transform: scale(.6); } }
 @keyframes tick { from { opacity: .35; transform: translateY(-5px); } }
 
+.festive-acts { display: flex; flex-wrap: wrap; gap: 8px; }
+
 /* The party */
 .party { width: 100vw; height: 100dvh; max-width: none; max-height: none; margin: 0; overflow: hidden; color: #fff; background: radial-gradient(120% 80% at 50% 100%, #a3215f 0, #2b1230 55%, #160a1a 100%); cursor: pointer; animation: party-in .35s ease-out; } .party::backdrop { background: none; }
 .party:focus { outline: none; }

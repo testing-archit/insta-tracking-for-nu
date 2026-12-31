@@ -13,6 +13,7 @@ import '../src/areas/learning.css';
 import '../src/areas/fans.css';
 import '../src/areas/everyday.css';
 import '../src/areas/celebrate.css';
+import '../src/areas/newyear.css';
 
 export const metadata: Metadata = {
   title: 'Avni’s Studio', robots: { index: false }, manifest: '/manifest.webmanifest',
