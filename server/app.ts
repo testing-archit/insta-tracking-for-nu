@@ -36,9 +36,22 @@ const FACE = path.join(DATA, 'ig', 'profile.jpg');
 /** Made once for each size, and again when the photo changes. Without a photo, the drawn icon. */
 async function icon(size: number) {
   const drawn = path.join(ROOT, 'public', size === 64 ? 'favicon-32.png' : `icon-${size}.png`);
-  if (!fs.existsSync(FACE)) return drawn;
-  const out = path.join(DATA, 'ig', `icon-${size}.png`);
-  if (!fs.existsSync(out) || fs.statSync(out).mtimeMs < fs.statSync(FACE).mtimeMs) try { await faceIcon(FACE, size, out); } catch (e) { console.error('Icon:', plain(e)); return drawn; }
+  // A picture picked for the icon wins over her Instagram one. It lives with the data, never in the repo.
+  const picked = path.join(DATA, 'ig', 'icon-photo.jpg'), chosen = fs.existsSync(picked), photo = chosen ? picked : FACE;
+  if (!fs.existsSync(photo)) return drawn;
+  const out = path.join(DATA, 'ig', `${chosen ? 'picked' : 'icon'}-${size}.png`);
+  if (!fs.existsSync(out) || fs.statSync(out).mtimeMs < fs.statSync(photo).mtimeMs) try { await faceIcon(photo, size, out, chosen); } catch (e) { console.error('Icon:', plain(e)); return drawn; }
+  return out;
+}
+/** Her photos take turns, one a day in India: square files named face-1.jpg, face-2.jpg… that live with the data, never in the repo. */
+const todaysFace = () => {
+  const dir = path.join(DATA, 'ig'), all = fs.existsSync(dir) ? fs.readdirSync(dir).filter((f) => /^face-\d+\.jpg$/.test(f)).sort() : [];
+  return all.length ? path.join(dir, all[Math.floor((Date.now() + 5.5 * 3_600_000) / 86_400_000) % all.length]) : null;
+};
+async function tabIcon() {
+  const face = todaysFace(); if (!face) return icon(64);
+  const out = face.replace(/\.jpg$/, '-tab.png');
+  if (!fs.existsSync(out) || fs.statSync(out).mtimeMs < fs.statSync(face).mtimeMs) try { await faceIcon(face, 64, out, true); } catch (e) { console.error('Icon:', plain(e)); return icon(64); }
   return out;
 }
 const NOT_YOURS = 'You don’t have access to this. An admin can switch it on under Team.', MONEY_TASKS = ['contract', 'inquiry', 'dealreply'];
@@ -49,6 +62,9 @@ const routes: Route[] = [
   ['GET', /^\/api\/me$/, ({ req, res }) => { const me = people.whoIs(req); if (me) people.extend(req, res); return { me, photo: fs.existsSync(FACE) }; }, 'open'],
   // The one picture shown before signing in: her Instagram profile photo, which is public there too.
   ['GET', /^\/api\/photo$/, ({ req, res }) => files.serve(req, res, FACE, 'image/jpeg'), 'open'],
+  ['GET', /^\/api\/icon\/today\.png$/, async ({ req, res }) => files.serve(req, res, await tabIcon(), 'image/png'), 'open'],
+  // Nothing at all, not an error, when no photos have been picked: the page shows initials instead.
+  ['GET', /^\/api\/photo\/today$/, ({ req, res }) => { const face = todaysFace(); if (face) return files.serve(req, res, face, 'image/jpeg'); res.writeHead(204, { 'Cache-Control': 'no-store' }); res.end(); }],
   ['GET', /^\/api\/icon\/(64|180|192|512)\.png$/, async ({ req, res, p }) => files.serve(req, res, await icon(Number(p[0])), 'image/png'), 'open'],
   ['GET', /^\/api\/health$/, () => { one('SELECT 1'); return { ok: true, build: process.env.BUILD || 'local' }; }, 'open'],
   ['POST', /^\/api\/login$/, ({ req, res, body }) => people.login(req, res, body), 'open'],

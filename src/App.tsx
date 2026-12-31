@@ -1,3 +1,4 @@
+import { today } from '../shared/format';
 import { createContext, startTransition, Suspense, useContext, useEffect, useState, type ComponentType, type ReactNode } from 'react';
 import { blank } from '../shared/constants';
 import { clearSamples, create, getItem, getPrefs, isEmpty, loadSamples, remove, signedInAs, useAll, useMe, usePrefs, useRefused, useStatus, useSynced, useUnsent, type Item } from './store';
@@ -47,7 +48,7 @@ function Nav({ route }: { route: string[] }) {
 /** The top of a page. On a phone, Home also carries search and the way to her settings. */
 export function Head({ title, children, action }: { title?: string; children?: ReactNode; action?: ReactNode }) {
   const me = useMe(), place = placeOf(readRoute());
-  return <header className="head"><div><h1>{title ?? place.name}</h1>{children && <p>{children}</p>}</div><div className="ev-acts">{action}{place.key === 'home' && <><SearchButton />{me && <a className="my-door" href="#/profile/account" aria-label="Your account and settings">{initials(me.name)}</a>}</>}</div></header>;
+  return <header className="head"><div><h1>{title ?? place.name}</h1>{children && <p>{children}</p>}</div><div className="ev-acts">{action}{place.key === 'home' && <><SearchButton />{me && <a className="my-door" href="#/profile/account" aria-label="Your account and settings">{initials(me.name)}<img src={`/api/photo/today?${today()}`} alt="" onError={(e) => e.currentTarget.remove()} /></a>}</>}</div></header>;
 }
 function SampleBar({ home }: { home: boolean }) {
   const prefs = usePrefs(), projects = useAll('project'), ideas = useAll('idea'), any = [...projects, ...ideas].some((x) => x.sample);

@@ -16,7 +16,7 @@ import '../src/areas/celebrate.css';
 
 export const metadata: Metadata = {
   title: 'Avni’s Studio', robots: { index: false }, manifest: '/manifest.webmanifest',
-  icons: { icon: { url: '/api/icon/64.png', type: 'image/png' }, apple: '/api/icon/180.png' },
+  icons: { icon: { url: '/api/icon/64.png?v=2', type: 'image/png' }, apple: '/api/icon/180.png?v=2' },
   appleWebApp: { capable: true, title: 'Studio', statusBarStyle: 'black-translucent' }, other: { 'apple-mobile-web-app-capable': 'yes' }, formatDetection: { telephone: false, email: false, address: false, date: false },
 };
 export const viewport: Viewport = { width: 'device-width', initialScale: 1, viewportFit: 'cover', themeColor: '#32142c' };

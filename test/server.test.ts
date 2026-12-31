@@ -86,6 +86,11 @@ test('nothing private is readable without signing in', async () => {
   const keep = cookie; cookie = '';
   for (const [m, u] of [['POST', '/api/sync'], ['GET', '/api/files'], ['GET', `/api/files/${video.id}/original`], ['GET', '/api/export'], ['GET', '/api/results'], ['POST', '/api/ai/hooks'], ['POST', '/api/erase'], ['GET', '/api/instagram']] as const) assert.equal((await call(m, u, m === 'POST' ? {} : undefined)).status, 401, u);
   assert.equal((await call('GET', '/api/kit')).status, 404); assert.equal((await call('GET', '/api/photo')).status, 404); assert.equal((await call('GET', '/api/instagram/picture')).status, 401); assert.equal((await call('GET', '/api/icon/64.png')).headers.get('content-type'), 'image/png'); assert.equal((await call('GET', '/api/icon/9999.png')).status, 404);
+  // A photo picked for the icon is used in its place, on every size, and taking it away brings the drawn one back.
+  const png = async (name: string) => Buffer.from(await (await fetch(`${base}/api/icon/${name}.png`)).arrayBuffer()), ig = path.join(dir, 'ig'), put = (name: string) => fs.copyFileSync(path.join(import.meta.dirname, '../public/icon-192.png'), path.join(ig, name));
+  const drawn = await png('180'); fs.mkdirSync(ig, { recursive: true }); put('icon-photo.jpg'); const after = await png('180'); assert.ok(!after.equals(drawn)); assert.equal(after.readUInt32BE(16), 180); fs.rmSync(path.join(ig, 'icon-photo.jpg')); assert.ok((await png('180')).equals(drawn));
+  // The photo of the day: the tab shows it to anyone, the picture itself needs signing in.
+  assert.ok((await png('today')).equals(await png('64'))); put('face-1.jpg'); const day = await png('today'); assert.equal(day.readUInt32BE(16), 64); assert.ok(!day.equals(drawn)); assert.equal((await call('GET', '/api/photo/today')).status, 401); fs.rmSync(path.join(ig, 'face-1.jpg'));
   assert.equal((await call('GET', '/m/x/post.mp4/9999999999999/bad.mp4')).status, 404);
   cookie = keep;
 });

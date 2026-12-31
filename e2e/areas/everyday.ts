@@ -1,3 +1,5 @@
+import fs from 'node:fs';
+import path from 'node:path';
 import type { Tools } from '../tools.ts';
 
 /** Phone or desktop size for the checks below. */
@@ -77,7 +79,7 @@ export async function checks({ p, ctx, ok, open, press, field, settle, shot, day
 
   // Sharing a file, the icon's number and the lock screen
   await p.evaluate(() => { const w = window as any; w.shared = []; w.badge = -1; Object.defineProperty(navigator, 'canShare', { configurable: true, value: () => true }); Object.defineProperty(navigator, 'share', { configurable: true, value: async (d: ShareData) => { w.shared.push(d.files![0].name); } }); });
-  await open('insights/review'); await p.waitForTimeout(500); if (await p.getByRole('button', { name: 'Share', exact: true }).count()) { await press('Share'); await p.waitForTimeout(500); ok('the picture is handed to the phone as a file', /\.png$/.test((await p.evaluate(() => (window as any).shared[0])) ?? '')); } else ok('the share button is there', false);
+  await open('insights/review'); await p.waitForTimeout(500); if (await p.getByRole('button', { name: 'Share', exact: true }).count()) { await press('Share'); await p.waitForFunction(() => (window as any).shared.length, undefined, { timeout: 8000 }).catch(() => {}); ok('the picture is handed to the phone as a file', /\.png$/.test((await p.evaluate(() => (window as any).shared[0])) ?? '')); } else ok('the share button is there', false);
   await open('music/practice'); await p.getByRole('button', { name: /tanpura|Start|Play/i }).first().click(); await p.waitForTimeout(500); ok('the tanpura has lock screen controls', (await p.evaluate(() => [navigator.mediaSession.metadata?.title, navigator.mediaSession.playbackState].join())) === 'Tanpura,playing'); await shot('ev-practice-phone', true); await p.getByRole('button', { name: /Stop/i }).first().click(); await p.waitForTimeout(200); ok('and they show it stopped', (await p.evaluate(() => navigator.mediaSession.playbackState)) === 'paused');
 
   // Quiet hours, once a device has reminders
@@ -87,6 +89,10 @@ export async function checks({ p, ctx, ok, open, press, field, settle, shot, day
   // Dark, and readable
   await open('profile/account'); await p.getByRole('radio', { name: 'Dark' }).check(); await p.waitForTimeout(300); ok('dark is on, for this device', (await p.evaluate(() => document.documentElement.dataset.theme)) === 'dark');
   ok('the reading check notices faint words', await p.evaluate(() => { const e = document.createElement('p'); e.id = 'ev-faint'; e.style.color = '#333'; e.textContent = 'Faint words'; document.querySelector('main')!.append(e); return true; }) && (await p.waitForTimeout(300), await p.evaluate(faint)).some((x) => /Faint words/.test(x))); await p.evaluate(() => document.getElementById('ev-faint')!.remove());
+  // The photo of the day covers the initials at the top of Home; with no photos the initials stay.
+  await open('home'); await p.waitForFunction(() => !document.querySelector('.my-door img')); ok('with no photos picked, Home shows initials', /^[A-Z]{1,2}$/.test((await p.locator('.my-door').textContent())!.trim()));
+  fs.mkdirSync(path.join(dir, 'ig'), { recursive: true }); fs.copyFileSync(process.env.FACE || path.join(import.meta.dirname, '../../public/icon-512.png'), path.join(dir, 'ig', 'face-1.jpg')); await p.reload(); await p.waitForFunction(() => (document.querySelector('.my-door img') as HTMLImageElement | null)?.naturalWidth);
+  const seen = await p.locator('.my-door img').boundingBox(); ok('the photo of the day fills its circle on Home', Math.round(seen?.width ?? 0) === 40 && Math.round(seen?.height ?? 0) === 40);
   const look = async (list: string[], name: string) => { for (const r of list) { await open(r); await p.waitForTimeout(500); const f = await p.evaluate(faint); ok(`${name} ${r} is readable${f.length ? `: ${f.slice(0, 6).join('; ')}` : ''}`, !f.length); const wide = await p.evaluate(() => document.documentElement.scrollWidth - innerWidth); if (wide > 0) ok(`${name} ${r} is ${wide}px too wide`, false); await shot(`ev-${name}-${r.replace(/\//g, '-')}`, true); } };
   const screens = ['home', 'content/projects', 'content/ideas', 'content/project/ev-late', 'content/review/ev-ok', 'calendar/calendar', 'calendar/week', 'calendar/pipeline', 'calendar/tasks', 'music/songs', 'music/practice', 'instagram', 'instagram/posts', 'instagram/comments', 'insights/results', 'insights/times', 'insights/goal', 'agents/team', 'agents/reports/dos', 'brands/deals', 'brands/money', 'team', 'profile/kit', 'profile/account', 'profile/settings'];
   await look(screens, 'dark-phone');

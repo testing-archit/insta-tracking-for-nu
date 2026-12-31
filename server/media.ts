@@ -19,8 +19,8 @@ function exec(cmd: string, args: string[], opt: { out?: (b: Buffer) => void; min
 }
 /** Her profile photo as an app icon: a round close-up for browser tabs, a wider square for home screens. */
 const CLOSE: Record<string, [string, string]> = { '9b4f01415998': ['crop=196:196:268:112', 'crop=270:270:235:105'] }; // where the face is, by picture
-export async function faceIcon(photo: string, size: number, out: string) {
-  const small = size <= 64, key = crypto.createHash('sha256').update(fs.readFileSync(photo)).digest('hex').slice(0, 12), crop = CLOSE[key]?.[small ? 0 : 1] ?? 'crop=min(iw\\,ih):min(iw\\,ih)'; // any other picture is used whole
+export async function faceIcon(photo: string, size: number, out: string, chosen = false) {
+  const small = size <= 64, key = crypto.createHash('sha256').update(fs.readFileSync(photo)).digest('hex').slice(0, 12), crop = CLOSE[key]?.[small ? 0 : 1] ?? (chosen && small ? 'crop=iw*0.64:ih*0.64' : 'crop=min(iw\\,ih):min(iw\\,ih)'); // a picture picked for the icon is square with the face in the middle; any other is used whole
   const round = small ? ",format=rgba,geq=r='r(X,Y)':g='g(X,Y)':b='b(X,Y)':a='255*clip(W/2-hypot(X-W/2+0.5,Y-H/2+0.5),0,1)'" : '', half = `${out}.${process.pid}-${Date.now()}.png`;
   await ff(['-loglevel', 'error', '-i', photo, '-vf', `${crop},scale=${size}:${size}:flags=lanczos${round}`, '-frames:v', '1', half]);
   fs.renameSync(half, out);

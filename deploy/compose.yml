@@ -2,7 +2,7 @@
 name: avni
 services:
   avni:
-    image: ghcr.io/testing-archit/insta-tracking-for-nu-3:${TAG:-latest}
+    image: ghcr.io/testing-archit/insta-tracking-for-nu:${TAG:-latest}
     init: true
     restart: unless-stopped
     mem_limit: 700m      # the app needs about 100 MB; the rest is for ffmpeg while it renders
