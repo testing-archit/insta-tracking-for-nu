@@ -1,8 +1,8 @@
-import { useEffect, useState } from 'react';
+import { useState } from 'react';
 import { can, type Me } from '../../shared/access';
 import { Head, initials } from '../App';
 import { Password } from './SignIn';
-import { get, mb, post, useGet } from '../api';
+import { mb, post, useGet } from '../api';
 import { ago, clearSamples, forget, fromIso, loadSamples, save, savePrefs, sync, today, useItem, useLetter, useMe, usePrefs, useUnsent, type Kit } from '../store';
 import { CalendarLink, Reminders } from '../reminders';
 import { AddToPhone } from './Welcome';
@@ -11,6 +11,7 @@ import { Setup, useConnect } from '../instagram';
 import { useResults, type Ig } from './Insights';
 import { offerRows, useOverview } from './Pulse';
 import { Letter } from './Home';
+import { KitSharing, OpenKit } from '../areas/deals-kit';
 
 const pages = (me: Me | null) => ([['kit', 'Media kit', can(me, 'money')], ['voice', 'My voice', true], ['account', 'Your account', true], ['settings', 'Settings', can(me, 'admin')]] as [string, string, boolean][]).filter((x) => x[2]).map(([a, b]): [string, string] => [a, b]);
 function ProfileTabs({ at }: { at: string }) { return <div className="noprint"><Tabs base="profile" at={at} items={pages(useMe())} /></div>; }
@@ -20,8 +21,8 @@ export function Profile({ route }: { route: string[] }) {
   return at === 'voice' ? <VoicePage /> : at === 'settings' ? <Settings result={route[2]} /> : at === 'account' ? <AccountPage /> : <KitScreen />;
 }
 
-type View = Pick<Kit, 'name' | 'handle' | 'city' | 'bio' | 'about' | 'email' | 'photo' | 'stats' | 'statsDate' | 'work' | 'rates'>;
-function KitView({ k }: { k: View }) {
+export type View = Pick<Kit, 'name' | 'handle' | 'city' | 'bio' | 'about' | 'email' | 'photo' | 'stats' | 'statsDate' | 'work' | 'rates'>;
+export function KitView({ k }: { k: View }) {
   const work = k.work.filter((w) => w.brand), rates = k.rates.filter((r) => r.what), stats = k.stats.filter((s) => s.value);
   return (
     <article className="kit">
@@ -35,9 +36,7 @@ function KitView({ k }: { k: View }) {
   );
 }
 export function PublicKit() {
-  const [k, setK] = useState<View | null | undefined>();
-  useEffect(() => { get<View>('/api/kit').then((x) => { setK(x); document.title = `${x.name}, media kit`; }).catch(() => setK(null)); }, []);
-  return k === undefined ? null : <main className="public">{k ? <KitView k={k} /> : <p className="lead">This page isn’t public right now.</p>}</main>;
+  return <OpenKit />;
 }
 async function shrink(file: File): Promise<string> {
   const img = await createImageBitmap(file), scale = Math.min(1, 1000 / Math.max(img.width, img.height)), c = document.createElement('canvas');
@@ -56,9 +55,9 @@ function KitScreen() {
         {fresh.length > 2 && k.stats.length < fresh.length && <p className="offline">Put your Instagram numbers on it: {fresh.slice(0, 8).map(([a]) => a.toLowerCase()).join(', ')}. <button className="btn small" onClick={() => { const old = k.stats, day = k.statsDate; set({ stats: fresh.map(([label, value]) => ({ label, value })), statsDate: today() }); toast('Numbers added. You can edit or remove any of them.', () => set({ stats: old, statsDate: day })); }}>Add them</button></p>}
         <div className="actions"><button className="btn" onClick={() => print()}>Save as PDF</button>{k.published && <button className="btn" onClick={() => copy(link, 'Link copied')}>Copy link for brands</button>}</div>
         <Switch label="Make my media kit public" hint={k.published ? `Anyone with the link can see it: ${link}` : 'Only you can see it now.'} on={k.published} onChange={(published) => set({ published })} /><Switch label="Show my rates on it" on={k.showRates} onChange={(showRates) => set({ showRates })} /></div></section></div> : <><p className="empty">There’s no media kit yet.</p><button className="btn solid" onClick={() => { set({ published: false, showRates: false, name: 'Avni', handle: 'damnitavni', city: '', bio: '', about: '', email: '', photo: '', stats: [], statsDate: '', work: [], rates: [] }); setEditing(true); }}>Start one</button></>}
-    {editing && k && <KitSheet k={k} set={set} onClose={() => setEditing(false)} />}</>;
+    {k && <KitSharing k={k} />}{editing && k && <KitSheet k={k} set={set} onClose={() => setEditing(false)} />}</>;
 }
-function Pairs<T extends object>({ title, rows, a, b, add, onChange }: { title: string; rows: T[]; a: [keyof T & string, string]; b: [keyof T & string, string]; add: string; onChange: (r: T[]) => void }) {
+export function Pairs<T extends object>({ title, rows, a, b, add, onChange }: { title: string; rows: T[]; a: [keyof T & string, string]; b: [keyof T & string, string]; add: string; onChange: (r: T[]) => void }) {
   const put = (i: number, key: string, v: string) => onChange(rows.map((r, n) => (n === i ? { ...r, [key]: v } : r)));
   return <div className="pairs"><h3>{title}</h3>{rows.map((r, i) => <div className="pair" key={i}><Field label={a[1]} value={String((r as any)[a[0]] ?? '')} onChange={(v) => put(i, a[0], v)} /><Field label={b[1]} value={String((r as any)[b[0]] ?? '')} onChange={(v) => put(i, b[0], v)} aside={<button className="btn small quiet" onClick={() => onChange(rows.filter((_, n) => n !== i))}>Remove</button>} /></div>)}<button className="btn small" onClick={() => onChange([...rows, { [a[0]]: '', [b[0]]: '' } as T])}>{add}</button></div>;
 }
