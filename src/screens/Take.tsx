@@ -3,6 +3,7 @@ import type { Cue, Cut } from '../../shared/constants';
 import { cutsFromSilence, kept, short } from '../../shared/edit';
 import { useApp } from '../App';
 import { TakeCheck } from './Voice';
+import { LoopSlow, WithTrack } from '../areas/singing-track';
 import { askAi, post, useGet, type FileRow } from '../api';
 import { flush, getItem, newId, save, useAll, useItem, type Take } from '../store';
 import { Field, deleteFile, Select, src, Switch, Title, toast } from '../ui';
@@ -53,6 +54,7 @@ export function TakePage({ id }: { id: string }) {
       <video ref={media} src={src(f)} controls playsInline preload="metadata" className={f.type === 'audio' ? 'sound' : ''} onSeeked={(e) => setTime(e.currentTarget.currentTime)} />
       <Wave f={f} cuts={cuts} marks={t.marks.map((m) => m.t)} cues={t.cues} time={time} onSeek={seek} />
       <div className="actions"><button className="btn solid" onClick={() => { const m = media.current!; if (m.paused) void m.play(); else m.pause(); }}>Play or pause</button><span className="clock">{short(time)} of {short(length)}{cuts.length > 0 && ' after cuts'}</span>{cuts.length > 0 && <label className="agree"><input type="checkbox" checked={cutView} onChange={(e) => setCutView(e.target.checked)} /><span>Skip what’s cut</span></label>}</div>
+      <LoopSlow media={media} time={time} length={d} cues={t.cues} loops={saved?.loops ?? []} onChange={(loops) => set({ loops })} />
       </div><div>
       <div className="tabs" role="tablist">{(['cuts', 'subtitles', 'notes'] as const).map((x) => <button key={x} role="tab" aria-selected={tab === x} onClick={() => setTab(x)}>{{ cuts: 'Cuts', subtitles: 'Subtitles', notes: 'Take notes' }[x]}</button>)}</div>
       {tab === 'cuts' && <section>
@@ -80,7 +82,7 @@ export function TakePage({ id }: { id: string }) {
         <Switch label="This is the best take" on={t.best} onChange={(best) => set({ best })} />
         <div className="pair"><Select label="Song" value={t.songId} onChange={(songId) => set({ songId })} options={[['', 'None'], ...songs.map((s): [string, string] => [s.id, s.title || 'Untitled'])]} /><Select label="Project" value={t.projectId} onChange={(projectId) => { set({ projectId }); const p = getItem('project', projectId); if (p && !p.fileIds.includes(id)) save('project', projectId, { fileIds: [...p.fileIds, id] }); }} options={[['', 'None'], ...projects.map((p): [string, string] => [p.id, p.title || 'Untitled'])]} /></div>
       </section>}
-      {f.info.acodec && d < 900 && <TakeCheck url={src(f)} songId={t.songId} />}
+      {f.info.acodec && d < 900 && <TakeCheck url={src(f)} songId={t.songId} fileId={id} />}{saved?.backingId && <WithTrack voiceId={id} trackId={saved.backingId} semis={saved.backingKey} />}
       <section><h2>Finish</h2>
         <div className="pair">{f.info.vcodec && <Select label="Shape" value={shape} onChange={setShape} options={[['as shot', 'As shot'], ['vertical', 'Vertical 9:16, cropped']]} />}{f.info.vcodec && t.cues.length > 0 && <Switch label="Burn in subtitles" on={burn} onChange={setBurn} />}</div>
         {burn && <div className="pair"><Select label="Subtitle look" value={look} onChange={setLook} options={['Plain', 'Boxed', 'Yellow', 'Dark on light', 'One word at a time'].map((x) => [x, x])} /><Select label="Where" value={place} onChange={setPlace} options={[['Bottom', 'Near the bottom'], ['Middle', 'Middle of the screen']]} /></div>}

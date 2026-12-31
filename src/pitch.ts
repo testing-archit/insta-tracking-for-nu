@@ -27,18 +27,24 @@ export function judge(frames: { t: number; midi: number }[], hop: number, second
   const sorted = [...notes].sort((a, b) => a.midi - b.midi);
   return { seconds, held, inTune: weigh((x) => (Math.abs(x.off) <= 20 ? 1 : 0)), lean: weigh((x) => x.off), steady: weigh((x) => x.wob), drift: enough(first) && enough(last) ? wrap50(tuning(last) - tuning(first)) : null, beat: best.r > 0.6 ? { bpm: 60 / best.T, ms: ((Math.sqrt(-2 * Math.log(best.r)) * best.T) / (2 * Math.PI)) * 1000 } : null, low: sorted[Math.floor(sorted.length * 0.03)]?.midi ?? 0, high: sorted[Math.max(0, Math.ceil(sorted.length * 0.97) - 1)]?.midi ?? 0, notes: offs };
 }
-const done = new Map<string, Promise<Check>>();
-export function analyse(url: string, progress?: (n: number) => void): Promise<Check> {
-  const kept = done.get(url); if (kept) return kept;
+export interface Trace { frames: { t: number; midi: number }[]; hop: number; seconds: number }
+const traced = new Map<string, Promise<Trace>>(), done = new Map<string, Promise<Check>>();
+/** The pitch of a recording all the way through, worked out once and kept. */
+export function trace(url: string, progress?: (n: number) => void): Promise<Trace> {
+  const kept = traced.get(url); if (kept) return kept;
   const work = (async () => {
     const res = await fetch(url); if (!res.ok) throw new Error('That recording could not be opened.');
     const audio = await new OfflineAudioContext(1, 1, 22050).decodeAudioData(await res.arrayBuffer()).catch(() => { throw new Error('This browser can’t read the sound in that file. Try Chrome, or upload it as MP3 or M4A.'); });
     const sr = audio.sampleRate, mono = new Float32Array(audio.length); for (let c = 0; c < audio.numberOfChannels; c++) { const d = audio.getChannelData(c); for (let i = 0; i < d.length; i++) mono[i] += d[i] / audio.numberOfChannels; }
     const seconds = audio.duration, hop = Math.max(0.02, seconds / 9000), frames: { t: number; midi: number }[] = []; let beat = performance.now();
     for (let t = 0; (t + hop) * sr + 2048 < mono.length; t += hop) { const at = Math.floor(t * sr), hz = yin(mono.subarray(at, at + 2048), sr); if (hz) frames.push({ t, midi: midiOf(hz) }); if (performance.now() - beat > 40) { progress?.(t / seconds); await new Promise((r) => setTimeout(r)); beat = performance.now(); } }
-    const got = judge(frames, hop, seconds); if (got.notes.length < 5) throw new Error('Not enough clear singing was heard. It works best on one voice without loud backing music.');
-    return got;
+    return { frames, hop, seconds };
   })();
+  traced.set(url, work); work.catch(() => traced.delete(url)); return work;
+}
+export function analyse(url: string, progress?: (n: number) => void): Promise<Check> {
+  const kept = done.get(url); if (kept) return kept;
+  const work = trace(url, progress).then(({ frames, hop, seconds }) => { const got = judge(frames, hop, seconds); if (got.notes.length < 5) throw new Error('Not enough clear singing was heard. It works best on one voice without loud backing music.'); return got; });
   done.set(url, work); work.catch(() => done.delete(url)); return work;
 }
 const cents = (n: number) => `${Math.round(Math.abs(n))} cents`;
